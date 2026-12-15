@@ -42,6 +42,12 @@
           regBusy = false;
           fire(c.user.email, { companyId: cid, role: 'Owner', username: p.username, name: p.name, isActive: true }, c.user.uid);
         },
+        completeOwner: async (cid, p) => {
+          const u = auth.currentUser; if (!u) throw new Error('no-user');
+          await setDoc(doc(db, 'users', u.uid), { companyId: cid, role: 'Owner', username: p.username, name: p.name, isActive: true });
+          await setDoc(doc(db, 'companies', cid), { name: p.companyName, createdAt: Date.now() });
+          fire(u.email, { companyId: cid, role: 'Owner', username: p.username, name: p.name, isActive: true }, u.uid);
+        },
         requestAccess: async (email, pw, cid, data) => {
           const ap = initializeApp(cfg, 'rq' + Date.now()); ac(ap);
           const a2 = getAuth(ap); const c = await createUserWithEmailAndPassword(a2, email, pw);
@@ -790,13 +796,14 @@
 
       window.addEventListener('tf-auth', function (ev) {
         const d = ev.detail || {};
-        if (!d.email) { cloudCid = ''; cloudReady = false; cloudSnap = {}; cloudLast = {}; ui.cloudRequests = []; ui.currentUserId = ''; state = normalizeState(null); renderApp(); return; }
+        if (!d.email) { ui.authMode = 'login'; cloudCid = ''; cloudReady = false; cloudSnap = {}; cloudLast = {}; ui.cloudRequests = []; ui.currentUserId = ''; state = normalizeState(null); renderApp(); return; }
         const p = d.profile;
-        if (!p || p.isActive === false) { ui.loginError = p ? 'This account is disabled. Contact the Owner.' : 'Your access is not approved yet. Ask the Owner to approve your request.'; window.TF_FB.signOut(); return; }
+        if (!p) { ui.authMode = 'finish'; ui.finishUser = d.email; ui.regErr = ''; ui.loginError = ''; renderApp(); return; }
+        if (p.isActive === false) { ui.loginError = 'This account is disabled. Contact the Owner.'; window.TF_FB.signOut(); return; }
         cloudCid = p.companyId; cloudUid = d.uid; cloudRole = p.role; cloudReady = false; cloudSnap = {}; cloudLast = {}; cloudDirty = false;
         state = normalizeState(null);
         state.users = [{ id: d.uid, name: p.name, username: p.username, password: '', role: p.role, isActive: true }];
-        ui.currentUserId = d.uid; ui.view = firstAllowedView(); ui.loginError = '';
+        ui.currentUserId = d.uid; ui.view = firstAllowedView(); ui.loginError = ''; ui.authMode = 'login';
         window.TF_FB.watch(cloudCid, {
           slice: function (k, data) {
             if (cloudDirty && cloudReady) return;
@@ -1627,6 +1634,20 @@
 
       // ---- Login Screen ----
 
+      function renderFinishScreen() {
+        const inp = function (label, name, ph) { return '<div><label class="block text-xs font-semibold text-slate-700 mb-1">' + label + '</label><input type="text" name="' + name + '" placeholder="' + esc(ph) + '" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>'; };
+        return '<div class="min-h-screen bg-slate-100 flex items-center justify-center p-4"><div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-7">' +
+          '<div class="text-lg font-extrabold tracking-tight text-indigo-700">ThreadFlow</div>' +
+          '<h1 class="text-xl font-bold text-slate-900 mt-3">Finish setting up your account</h1>' +
+          '<p class="text-xs text-slate-500 mt-1">Your login <b>' + esc((ui.finishUser || '').split('@')[0]) + '</b> works but is not linked to a company yet.</p>' +
+          '<form id="finish-form" novalidate class="mt-5 space-y-3.5">' + inp('Company name (I am the Owner)', 'company', 'e.g. Shree Embroidery') + inp('Your full name', 'name', '') +
+            (ui.regErr ? '<div class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">' + esc(ui.regErr) + '</div>' : '') +
+            '<button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Create My Company</button></form>' +
+          '<p class="text-xs text-slate-500 mt-4">Staff waiting for approval: do not create a company. Sign out and ask your Owner to approve you.</p>' +
+          '<button type="button" data-action="logout" class="mt-2 text-xs font-semibold text-indigo-600 hover:underline">Sign out</button>' +
+        '</div></div>';
+      }
+
       function renderRegisterScreen() {
         const owner = ui.authMode === 'owner', f = ui.regForm || {};
         const inp = function (label, name, type, val, ac, ph) {
@@ -1680,6 +1701,7 @@
       }
 
       function renderLoginScreen() {
+        if (CLOUD && ui.authMode === 'finish') return renderFinishScreen();
         if (CLOUD && ui.authMode !== 'login') return renderRegisterScreen();
         const an = computeInventoryAnalytics();
         const ru = !!state.settings.roundUpShortages;
@@ -4571,6 +4593,17 @@
 
       document.addEventListener('submit', function (e) {
         const form = e.target;
+        if (form.id === 'finish-form') {
+          e.preventDefault();
+          const fd = new FormData(form);
+          const co = String(fd.get('company') || '').trim(), name = String(fd.get('name') || '').trim();
+          if (!co || !name) { ui.regErr = 'Enter your company name and your full name.'; renderApp(); return; }
+          const cid = 'c' + Math.random().toString(36).slice(2, 9);
+          window.TF_FB.completeOwner(cid, { username: String(ui.finishUser || '').split('@')[0], name: name, companyName: co })
+            .then(function () { showToast('Company created. Your company code is ' + cid + ' (see Settings → Users).', 'success'); })
+            .catch(function (err) { ui.regErr = 'Could not finish (' + ((err && err.code) || 'error') + '). Make sure the new Firestore rules are published.'; renderApp(); });
+          return;
+        }
         if (form.id === 'register-form') {
           e.preventDefault();
           const fd = new FormData(form);
