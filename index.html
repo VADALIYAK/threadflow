@@ -1635,7 +1635,7 @@
         return '<div class="min-h-screen bg-slate-100 flex items-center justify-center p-4"><div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-7">' +
           '<div class="text-lg font-extrabold tracking-tight text-indigo-700">ThreadFlow</div>' +
           '<h1 class="text-xl font-bold text-slate-900 mt-3">' + (owner ? 'Register your company' : 'Request staff access') + '</h1>' +
-          '<p class="text-xs text-slate-500 mt-1">' + (owner ? 'You become the Owner. Your data is kept separate from every other company.' : 'Ask your Owner for the company code. They must approve your request before you can sign in.') + '</p>' +
+          '<p class="text-xs text-slate-500 mt-1">' + (owner ? 'You become the Owner. Your data is kept separate from every other company.' : 'Enter the company code from your Owner once. After they approve you, you sign in with just your username and password.') + '</p>' +
           '<form id="register-form" novalidate class="mt-5 space-y-3.5">' +
             (owner ? inp('Company name', 'company', 'text', f.company, 'organization', 'e.g. Shree Embroidery') : inp('Company code (from your Owner)', 'company', 'text', f.company, 'off', 'e.g. c4x9k2ab')) +
             inp('Your full name', 'name', 'text', f.name, 'name') + inp('Username (lowercase, no spaces)', 'username', 'text', f.username, 'username') +
@@ -1646,6 +1646,25 @@
           '</form>' +
           '<button type="button" data-action="auth-mode" data-mode="login" class="mt-4 text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to sign in</button>' +
         '</div></div>';
+      }
+
+      function renderLevelsCard() {
+        const levels = [
+          ['Owner', 'Level 1: Full control', 'Everything, including staff approval, permissions, backup and reset.'],
+          ['Admin', 'Level 2: Manager', 'Runs the shop: orders, stock, machines, reports, parties, settings and workflows. Cannot manage users, permissions or reset data.'],
+          ['Supervisor', 'Level 3: Floor work', 'Views orders and reports, allots machines and updates stage status, does daily stock entries. Cannot create or delete orders, edit settings or manage users.']
+        ];
+        const total = PERMISSIONS_DEF.length;
+        return '<section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">Default Access Levels</h3>' +
+          (can('users.manage') ? '<button type="button" data-action="reset-role-perms" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">Reset to default levels</button>' : '') + '</div>' +
+          levels.map(function (l) {
+            const map = state.rolePermissions[l[0]] || {};
+            const n = PERMISSIONS_DEF.filter(function (p) { return l[0] === 'Owner' || map[p.key]; }).length;
+            return '<div class="border border-slate-200 rounded-xl px-3 py-2"><div class="flex items-center justify-between gap-2"><div class="text-sm font-semibold text-slate-900">' + esc(l[0]) + ' <span class="text-xs font-medium text-indigo-600">' + esc(l[1]) + '</span></div><div class="text-xs text-slate-500 tnum">' + n + ' of ' + total + ' permissions</div></div><div class="text-xs text-slate-600 mt-0.5">' + esc(l[2]) + '</div></div>';
+          }).join('') +
+          '<p class="text-[11px] text-slate-500">You can fine-tune Admin and Supervisor permissions below. Firebase security rules also block Supervisors from deleting records and block everyone but Owner and Admin from changing settings.</p>' +
+        '</section>';
       }
 
       function renderRequestsCard() {
@@ -1692,8 +1711,7 @@
               '<h1 class="text-xl font-bold text-slate-900">Sign in to ThreadFlow</h1>' +
               '<p class="text-xs text-slate-500 mt-1">Enter your account username and password, or use a quick role login below.</p>' +
               '<form id="login-form" novalidate class="mt-5 space-y-3.5">' +
-                (CLOUD ? '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Company code</label><input type="text" name="company" value="' + esc(ui.loginCompany || '') + '" placeholder="e.g. c4x9k2ab" autocomplete="organization" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' : '') +
-                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Username</label><input type="text" name="username" value="' + esc(ui.loginUsername) + '" placeholder="your username" autocomplete="username" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
+                                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Username</label><input type="text" name="username" value="' + esc(ui.loginUsername) + '" placeholder="your username" autocomplete="username" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Password / PIN</label><input type="password" name="password" value="' + esc(ui.loginPassword) + '" placeholder="Enter password" autocomplete="current-password" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
                 (ui.regMsg ? '<div class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">' + esc(ui.regMsg) + '</div>' : '') +
                 (ui.loginError ? '<div class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">' + esc(ui.loginError) + '</div>' : '') +
@@ -2847,6 +2865,7 @@
         } else if (ui.settingsTab === 'users' && can('users.manage')) {
           body = '<div class="space-y-5">' +
             (CLOUD ? renderRequestsCard() : '') +
+            renderLevelsCard() +
             '<section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div><h3 class="text-sm font-bold text-slate-900">User Accounts (Owner, Admin, Supervisor)</h3><p class="text-xs text-slate-500">Add logins, change passwords/PINs, or deactivate staff accounts.</p></div>' +
@@ -4043,6 +4062,10 @@
           if (!n) { showToast('Enter boxes used for at least one thread.', 'error'); return; }
           saveState(); ui.activeModal = null; renderModal(); renderApp(); showToast('Thread use logged for ' + stage + '. Remaining requirement updated.', 'success');
         }
+        else if (action === 'reset-role-perms') {
+          if (!can('users.manage')) { showToast('Permission denied.', 'error'); return; }
+          openConfirm({ title: 'Reset permissions to default levels?', message: 'Admin and Supervisor permissions go back to the standard levels. Owner is unchanged.', confirmLabel: 'Reset', danger: true, onConfirm: function () { state.rolePermissions = defaultRolePermissions(); saveState(); renderApp(); showToast('Permissions reset to default levels.', 'success'); } });
+        }
         else if (action === 'logout') {
           if (CLOUD && window.TF_FB) window.TF_FB.signOut();
           ui.currentUserId = '';
@@ -4565,15 +4588,15 @@
           else if (pw.length < 6) ui.regErr = 'Password must be at least 6 characters.';
           else if (pw !== pw2) ui.regErr = 'Passwords do not match.';
           if (ui.regErr) { renderApp(); return; }
-          const fail = function (err) { ui.regErr = (err && err.code === 'auth/email-already-in-use') ? 'That username is already taken in this company.' : 'Could not complete (' + ((err && err.code) || 'error') + ').'; renderApp(); };
+          const fail = function (err) { ui.regErr = (err && err.code === 'auth/email-already-in-use') ? 'That username is already taken. Please choose a different one.' : 'Could not complete (' + ((err && err.code) || 'error') + ').'; renderApp(); };
           if (isOwnerReg) {
             const cid = 'c' + Math.random().toString(36).slice(2, 9);
             try { localStorage.setItem('tf_company', cid); } catch (x) {}
             ui.loginCompany = cid;
-            window.TF_FB.registerOwner(un + '@' + cid + '.threadflow.app', pw, cid, { name: name, username: un, companyName: co }).then(function () { showToast('Company created. Your company code is ' + cid + ' (see Settings → Users).', 'success'); }).catch(fail);
+            window.TF_FB.registerOwner(un + '@threadflow.app', pw, cid, { name: name, username: un, companyName: co }).then(function () { showToast('Company created. Your company code is ' + cid + ' (see Settings → Users).', 'success'); }).catch(fail);
           } else {
             const cid = co.toLowerCase();
-            window.TF_FB.requestAccess(un + '@' + cid + '.threadflow.app', pw, cid, { name: name, username: un, role: role, status: 'pending', createdAt: Date.now() }).then(function () { ui.authMode = 'login'; ui.loginCompany = cid; ui.regMsg = 'Request sent. You can sign in after the Owner approves it.'; ui.loginUsername = un; renderApp(); }).catch(fail);
+            window.TF_FB.requestAccess(un + '@threadflow.app', pw, cid, { name: name, username: un, role: role, status: 'pending', createdAt: Date.now() }).then(function () { ui.authMode = 'login'; ui.loginCompany = cid; ui.regMsg = 'Request sent. You can sign in after the Owner approves it.'; ui.loginUsername = un; renderApp(); }).catch(fail);
           }
           return;
         }
@@ -4584,7 +4607,7 @@
           const pwd = String(fd.get('password') || '').trim();
           ui.loginUsername = uname;
           ui.loginPassword = '';
-          if (CLOUD) { const co = String(fd.get('company') || '').trim().toLowerCase(); ui.loginCompany = co; try { localStorage.setItem('tf_company', co); } catch (e) {} ui.loginError = ''; if (!co || !uname || !pwd) { ui.loginError = 'Enter company code, username and password.'; renderApp(); return; } window.TF_FB.signIn(uname + '@' + co + '.threadflow.app', pwd).catch(function () { ui.loginError = 'Invalid company code, username or password.'; renderApp(); }); return; }
+          if (CLOUD) { ui.loginError = ''; if (!uname || !pwd) { ui.loginError = 'Enter your username and password.'; renderApp(); return; } window.TF_FB.signIn(uname + '@threadflow.app', pwd).catch(function () { ui.loginError = 'Invalid username or password.'; renderApp(); }); return; }
           const found = state.users.find(function (u) { return u.username.toLowerCase() === uname && u.password === pwd; });
           if (!found) { ui.loginError = 'Invalid username or password.'; renderApp(); return; }
           if (!found.isActive) { ui.loginError = 'This account is disabled. Contact the Owner.'; renderApp(); return; }
