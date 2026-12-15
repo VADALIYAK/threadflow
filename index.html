@@ -12,34 +12,61 @@
   <script>
     // PASTE your Firebase web-app config here (Firebase console > Project settings > Your apps)
     window.FIREBASE_CONFIG = { apiKey: "AIzaSyCOFK5EuGQwdU4lTcQDcWnyrcBJDzMm2WQ", authDomain: "threadflow-c5fd6.firebaseapp.com", projectId: "threadflow-c5fd6", appId: "1:572751968271:web:5bbf9bc2a089574124cb7a" };
+    // Optional: reCAPTCHA v3 SITE key for Firebase App Check (see setup guide). Leave empty until App Check is set up.
+    window.APPCHECK_SITE_KEY = "";
   </script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check.js";
     import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, doc, getDoc, collection, deleteDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, collection, query, where, deleteDoc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     const cfg = window.FIREBASE_CONFIG;
     if (cfg && cfg.apiKey && cfg.apiKey.indexOf('PASTE') === -1) {
-      const app = initializeApp(cfg), auth = getAuth(app), db = getFirestore(app);
-      const ref = doc(db, 'threadflow', 'state');
-      let unsub = null, unsubReq = null;
+      const ac = (a) => { if (window.APPCHECK_SITE_KEY) initializeAppCheck(a, { provider: new ReCaptchaV3Provider(window.APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true }); };
+      const app = initializeApp(cfg); ac(app);
+      const auth = getAuth(app), db = getFirestore(app);
+      let subs = [], regBusy = false;
+      const stop = () => { subs.forEach((f) => f()); subs = []; };
+      const fire = (email, profile, uid) => window.dispatchEvent(new CustomEvent('tf-auth', { detail: { email: email, profile: profile, uid: uid } }));
+      const SLICES = ['settings', 'parties', 'masters', 'orders', 'ledger'];
       window.TF_FB = {
         signIn: (e, p) => signInWithEmailAndPassword(auth, e, p),
         signOut: () => signOut(auth),
-        save: (d) => setDoc(ref, d),
-        saveAccess: async (emails) => { await setDoc(doc(db, 'threadflow', 'access'), { emails: emails }); await setDoc(doc(db, 'threadflow', 'meta'), { initialized: true }); },
-        isInitialized: async () => { try { return (await getDoc(doc(db, 'threadflow', 'meta'))).exists(); } catch (e) { return true; } },
-        registerOwner: (e, p) => createUserWithEmailAndPassword(auth, e, p),
-        requestAccess: async (e, p, data) => { const ap = initializeApp(cfg, 'rq' + Date.now()); const a2 = getAuth(ap); const c = await createUserWithEmailAndPassword(a2, e, p); await setDoc(doc(getFirestore(ap), 'requests', c.user.uid), Object.assign({ uid: c.user.uid, email: e }, data)); await signOut(a2); },
-        subscribeRequests: (cb) => { if (unsubReq) unsubReq(); unsubReq = onSnapshot(collection(db, 'requests'), (sn) => cb(sn.docs.map((d) => Object.assign({ id: d.id }, d.data()))), () => cb([])); },
-        deleteRequest: (id) => deleteDoc(doc(db, 'requests', id)),
-        createUser: async (e, p) => { const a2 = getAuth(initializeApp(cfg, 'sec' + Date.now())); await createUserWithEmailAndPassword(a2, e, p); await signOut(a2); },
-        subscribe: (cb) => { if (unsub) unsub(); unsub = onSnapshot(ref, (sn) => { if (sn.metadata.hasPendingWrites) return; cb(sn.exists() ? sn.data() : null); }, () => cb(undefined)); }
+        registerOwner: async (email, pw, cid, p) => {
+          regBusy = true; let c;
+          try {
+            c = await createUserWithEmailAndPassword(auth, email, pw);
+            await setDoc(doc(db, 'users', c.user.uid), { companyId: cid, role: 'Owner', username: p.username, name: p.name, isActive: true });
+            await setDoc(doc(db, 'companies', cid), { name: p.companyName, createdAt: Date.now() });
+          } catch (e) { regBusy = false; if (c) { try { await c.user.delete(); } catch (x) {} } throw e; }
+          regBusy = false;
+          fire(c.user.email, { companyId: cid, role: 'Owner', username: p.username, name: p.name, isActive: true }, c.user.uid);
+        },
+        requestAccess: async (email, pw, cid, data) => {
+          const ap = initializeApp(cfg, 'rq' + Date.now()); ac(ap);
+          const a2 = getAuth(ap); const c = await createUserWithEmailAndPassword(a2, email, pw);
+          try { await setDoc(doc(getFirestore(ap), 'companies', cid, 'requests', c.user.uid), Object.assign({ uid: c.user.uid }, data)); }
+          catch (e) { try { await c.user.delete(); } catch (x) {} throw e; }
+          await signOut(a2);
+        },
+        watch: (cid, h) => {
+          stop();
+          SLICES.forEach((k) => subs.push(onSnapshot(doc(db, 'companies', cid, 'data', k), (sn) => { if (!sn.metadata.hasPendingWrites) h.slice(k, sn.exists() ? sn.data() : null); }, (err) => h.error(k, err))));
+          subs.push(onSnapshot(query(collection(db, 'users'), where('companyId', '==', cid)), (sn) => h.members(sn.docs.map((d) => Object.assign({ uid: d.id }, d.data()))), (err) => h.error('members', err)));
+        },
+        watchRequests: (cid, cb) => { subs.push(onSnapshot(collection(db, 'companies', cid, 'requests'), (sn) => cb(sn.docs.map((d) => Object.assign({ id: d.id }, d.data()))), () => cb([]))); },
+        saveSlice: (cid, k, data) => setDoc(doc(db, 'companies', cid, 'data', k), data),
+        approve: async (cid, r) => { await setDoc(doc(db, 'users', r.id), { companyId: cid, role: r.role, username: r.username, name: r.name, isActive: true }); await deleteDoc(doc(db, 'companies', cid, 'requests', r.id)); },
+        deleteRequest: (cid, id) => deleteDoc(doc(db, 'companies', cid, 'requests', id)),
+        updateMember: (uid, data) => setDoc(doc(db, 'users', uid), data, { merge: true }),
+        deleteMember: (uid) => deleteDoc(doc(db, 'users', uid))
       };
-      window.TF_FB.isInitialized().then((v) => window.dispatchEvent(new CustomEvent('tf-init', { detail: { initialized: v } })));
-      onAuthStateChanged(auth, (u) => {
-        if (!u && unsub) { unsub(); unsub = null; }
-        if (!u && unsubReq) { unsubReq(); unsubReq = null; }
-        window.dispatchEvent(new CustomEvent('tf-auth', { detail: { email: u ? u.email : '' } }));
+      onAuthStateChanged(auth, async (u) => {
+        if (regBusy) return;
+        if (!u) { stop(); fire('', null, ''); return; }
+        let p = null;
+        try { const sn = await getDoc(doc(db, 'users', u.uid)); p = sn.exists() ? sn.data() : null; } catch (e) { p = null; }
+        fire(u.email, p, u.uid);
       });
     }
   </script>
@@ -119,10 +146,7 @@
       'use strict';
 
       const CLOUD = !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && String(window.FIREBASE_CONFIG.apiKey).indexOf('PASTE') === -1);
-      let cloudEmail = '';
       let cloudTimer = null;
-      let cloudPendingOwner = null;
-      let cloudReqSub = false;
       const STORAGE_KEY = 'threadflow_embroidery_state_v2';
       const SESSION_KEY = 'threadflow_embroidery_session_v2';
       const THREAD_TYPES = ['Viscose/Multi', 'Zari', 'Polyester', 'Coding', 'Silk', 'Sequin'];
@@ -165,6 +189,41 @@
           ].indexOf(p.key) !== -1;
         });
         return { Owner: owner, Admin: admin, Supervisor: supervisor };
+      }
+
+      function defaultWorkflows() { return [{ id: 'wf_saree', name: 'Saree', stages: ['C', 'Blouse', 'Pallu', 'Skirt'], rules: { Pallu: ['C', 'Blouse'], Skirt: ['C', 'Blouse'] } }]; }
+      function getWorkflows() { return (state.settings.workflows && state.settings.workflows.length) ? state.settings.workflows : defaultWorkflows(); }
+      function getWorkflow(o) { const w = getWorkflows(); return w.find(function (x) { return x.name === (o && o.productType); }) || w[0]; }
+      function syncStagesFromWorkflows() { const seen = {}, out = []; getWorkflows().forEach(function (w) { w.stages.forEach(function (st) { if (!seen[st]) { seen[st] = 1; out.push(st); } }); }); state.settings.machineStages = out; }
+      function blockersFor(o, stage) {
+        const w = getWorkflow(o); const need = (w.rules && w.rules[stage]) || [];
+        ensureOrderAllotments(o);
+        return need.filter(function (p) { const sl = o.allotments[p]; return sl && sl.isRequired && sl.status !== 'Completed'; });
+      }
+      function applyWorkflowStages(f) {
+        const w = getWorkflows().find(function (x) { return x.name === f.productType; }) || getWorkflows()[0];
+        f.requiredStages = f.requiredStages || {};
+        state.settings.machineStages.forEach(function (st) { f.requiredStages[st] = w.stages.indexOf(st) !== -1; });
+      }
+      function deriveThreadParty(rows) { const set = {}; (rows || []).forEach(function (r) { const t = getThread(r.threadId); if (t && t.companyName) set[t.companyName] = 1; }); return Object.keys(set).join(', '); }
+      function usedOf(ot) { const u = ot.usageByStage || {}; return round2(Object.keys(u).reduce(function (a, k) { return a + (Number(u[k]) || 0); }, 0)); }
+      function wfEdit(fn) { state.settings.workflows = getWorkflows().map(function (w) { return JSON.parse(JSON.stringify(w)); }); fn(state.settings.workflows); syncStagesFromWorkflows(); saveState(); renderApp(); }
+      function renderWorkflowSettings() {
+        const wfs = getWorkflows();
+        return '<div class="space-y-5"><section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-sm font-bold text-slate-900">Machine Workflows by Product Type</h3><p class="text-xs text-slate-500 mt-0.5">Set the stage order for each product (Saree, Top, Dupatta...) and which stages must be finished before another can start.</p></div><button type="button" data-action="wf-add" class="px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">+ New Product Type</button></div></section>' +
+          wfs.map(function (w, wi) {
+            return '<section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"><div class="flex items-center justify-between gap-2"><h4 class="text-base font-bold text-slate-900">' + esc(w.name) + '</h4><div class="flex gap-2"><button type="button" data-action="wf-rename" data-wi="' + wi + '" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300">Rename</button><button type="button" data-action="wf-del" data-wi="' + wi + '" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-rose-300 text-rose-700">Delete</button></div></div>' +
+              (w.stages.length ? '' : '<p class="text-xs text-slate-500">No stages yet. Add the first stage below.</p>') +
+              w.stages.map(function (st, si) {
+                const others = w.stages.filter(function (x) { return x !== st; }); const need = (w.rules && w.rules[st]) || [];
+                return '<div class="border border-slate-200 rounded-xl px-3 py-2"><div class="flex items-center justify-between gap-2"><div class="text-sm font-semibold text-slate-800">' + (si + 1) + '. ' + esc(st) + '</div><div class="flex gap-1">' +
+                  '<button type="button" data-action="wf-stage-up" data-wi="' + wi + '" data-stage="' + esc(st) + '" class="px-2 py-1 text-xs border border-slate-300 rounded-lg" aria-label="Move up">&uarr;</button>' +
+                  '<button type="button" data-action="wf-stage-down" data-wi="' + wi + '" data-stage="' + esc(st) + '" class="px-2 py-1 text-xs border border-slate-300 rounded-lg" aria-label="Move down">&darr;</button>' +
+                  '<button type="button" data-action="wf-stage-del" data-wi="' + wi + '" data-stage="' + esc(st) + '" class="px-2 py-1 text-xs border border-rose-300 text-rose-700 rounded-lg" aria-label="Remove stage">&times;</button></div></div>' +
+                  (others.length ? '<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600"><span class="font-semibold">Must finish first:</span>' + others.map(function (o2) { return '<label class="inline-flex items-center gap-1"><input type="checkbox" data-action="wf-req" data-wi="' + wi + '" data-stage="' + esc(st) + '" data-req="' + esc(o2) + '"' + (need.indexOf(o2) !== -1 ? ' checked' : '') + ' /> ' + esc(o2) + '</label>'; }).join('') + '</div>' : '') + '</div>';
+              }).join('') +
+              '<button type="button" data-action="wf-stage-add" data-wi="' + wi + '" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 hover:bg-slate-50">+ Add stage</button></section>';
+          }).join('') + '</div>';
       }
 
       function defaultMatchingOptions() {
@@ -535,7 +594,16 @@
         };
       }
 
-      function normalizeState(raw) {
+      function postNormalize(st) {
+        if (!st.settings.workflows || !st.settings.workflows.length) st.settings.workflows = defaultWorkflows();
+        const seen = {}, out = [];
+        st.settings.workflows.forEach(function (w) { (w.stages || []).forEach(function (x) { if (!seen[x]) { seen[x] = 1; out.push(x); } }); if (!w.rules) w.rules = {}; });
+        st.settings.machineStages = out;
+        (st.orders || []).forEach(function (o) { if (!o.productType) o.productType = st.settings.workflows[0].name; });
+        return st;
+      }
+      function normalizeState(raw) { return postNormalize(normalizeStateCore(raw)); }
+      function normalizeStateCore(raw) {
         const seed = buildSeedData();
         const st = Object.assign({}, seed, raw || {});
         st.settings = Object.assign({}, seed.settings, (raw && raw.settings) || {});
@@ -611,7 +679,7 @@
 
       const ui = {
         currentUserId: CLOUD ? '' : loadSessionUserId(),
-        authMode: 'login', cloudInit: null, regMsg: '', regErr: '', regForm: null, cloudRequests: [],
+        authMode: 'login', loginCompany: (function () { try { return localStorage.getItem('tf_company') || ''; } catch (e) { return ''; } })(), regMsg: '', regErr: '', regForm: null, cloudRequests: [],
         loginError: '',
         loginUsername: '',
         loginPassword: '',
@@ -675,53 +743,73 @@
 
       const ssRegistry = {};
 
-      // ---- Firebase cloud sync (whole shop data = one Firestore document) ----
+      // ---- Firebase cloud sync: companies/{companyId}/data/{settings,parties,masters,orders,ledger}
+      const SLICES = ['settings', 'parties', 'masters', 'orders', 'ledger'];
+      let cloudCid = '', cloudUid = '', cloudRole = '', cloudSnap = {}, cloudLast = {}, cloudReady = false, cloudDirty = false;
+      function sliceData(k) {
+        if (k === 'settings') return { settings: state.settings, rolePermissions: state.rolePermissions };
+        if (k === 'parties') return { items: state.parties };
+        if (k === 'masters') return { threads: state.threads, machines: state.machines };
+        if (k === 'orders') return { items: state.orders, nextJobSeq: state.nextJobSeq };
+        return { items: state.transactions };
+      }
+      function canWriteSlice(k) { return cloudRole === 'Owner' || cloudRole === 'Admin' || (k !== 'settings' && k !== 'parties'); }
+      function applySlice(k, d) {
+        if (!d) return;
+        if (k === 'settings') { state.settings = Object.assign({}, state.settings, d.settings || {}); if (d.rolePermissions) state.rolePermissions = d.rolePermissions; }
+        else if (k === 'parties') state.parties = d.items || [];
+        else if (k === 'masters') { state.threads = d.threads || []; state.machines = d.machines || []; }
+        else if (k === 'orders') { state.orders = d.items || []; if (d.nextJobSeq) state.nextJobSeq = d.nextJobSeq; }
+        else state.transactions = d.items || [];
+      }
+      function writeSlice(k) {
+        const json = JSON.stringify(sliceData(k));
+        if (cloudLast[k] === json) return Promise.resolve();
+        const body = JSON.parse(json); body.updatedAt = Date.now();
+        return window.TF_FB.saveSlice(cloudCid, k, body).then(function () { cloudLast[k] = json; });
+      }
       function pushCloud() {
-        if (!CLOUD || !window.TF_FB || !cloudEmail) return;
+        if (!CLOUD || !window.TF_FB || !cloudCid || !cloudReady) return;
+        cloudDirty = true;
         clearTimeout(cloudTimer);
         cloudTimer = setTimeout(function () {
-          const copy = JSON.parse(JSON.stringify(state));
-          copy.users.forEach(function (u) { u.password = ''; });
-          const emails = state.users.filter(function (u) { return u.isActive; }).map(function (u) { return u.username.toLowerCase() + '@threadflow.app'; });
-          window.TF_FB.save(copy).then(function () { return window.TF_FB.saveAccess(emails); }).catch(function () { showToast('Cloud sync failed. Check your internet connection.', 'error'); });
+          Promise.all(SLICES.filter(canWriteSlice).map(function (k) { return writeSlice(k).catch(function () { showToast('Cloud save blocked or failed (' + k + '). Check connection or permissions.', 'error'); }); }))
+            .then(function () { cloudDirty = false; });
         }, 500);
       }
-
-      window.addEventListener('tf-init', function (ev) {
-        ui.cloudInit = !!(ev.detail && ev.detail.initialized);
-        if (!ui.cloudInit) ui.authMode = 'owner';
-        if (!currentUser()) renderApp();
-      });
+      function softRender() {
+        const a = document.activeElement;
+        if (!ui.activeModal && !ui.openSS && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) renderApp();
+      }
+      function cloudMaybeReady() {
+        if (cloudReady || !SLICES.concat(['members']).every(function (k) { return k in cloudSnap; })) return;
+        cloudReady = true;
+        SLICES.forEach(function (k) { if (cloudSnap[k] === null && canWriteSlice(k)) writeSlice(k).catch(function () { showToast('Could not create company data (' + k + ').', 'error'); }); });
+        renderApp();
+      }
 
       window.addEventListener('tf-auth', function (ev) {
-        const email = ev.detail && ev.detail.email;
-        if (!email) { cloudEmail = ''; cloudReqSub = false; ui.cloudRequests = []; ui.currentUserId = ''; saveSessionUserId(''); renderApp(); return; }
-        cloudEmail = email;
-        window.TF_FB.subscribe(function (data) {
-          if (data === undefined) { ui.loginError = 'Your access is not approved yet. Ask the Owner to approve your request.'; window.TF_FB.signOut(); renderApp(); return; }
-          if (data === null) {
-            state = normalizeState(state);
-            if (cloudPendingOwner && !state.users.length) state.users.push({ id: uid('u'), name: cloudPendingOwner.name, username: cloudPendingOwner.username, password: '', role: 'Owner', isActive: true });
-            cloudPendingOwner = null; ui.cloudInit = true; pushCloud();
-          }
-          else state = normalizeState(data);
-          const uname = cloudEmail.split('@')[0].toLowerCase();
-          const u = state.users.find(function (x) { return x.username.toLowerCase() === uname && x.isActive; });
-          if (!u) { ui.currentUserId = ''; ui.loginError = 'No active ThreadFlow profile for this login. Ask the Owner to add you.'; window.TF_FB.signOut(); renderApp(); return; }
-          if (u.role === 'Owner' && !cloudReqSub) {
-            cloudReqSub = true;
-            window.TF_FB.subscribeRequests(function (list) {
-              ui.cloudRequests = list.filter(function (r) { return r.status === 'pending'; });
-              const a = document.activeElement;
-              if (ui.settingsTab === 'users' && !ui.activeModal && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) renderApp();
-            });
-          }
-          const first = ui.currentUserId !== u.id;
-          ui.currentUserId = u.id;
-          if (first) ui.view = firstAllowedView();
-          const ae = document.activeElement;
-          if (first || (!ui.activeModal && !ui.openSS && !(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)))) renderApp();
+        const d = ev.detail || {};
+        if (!d.email) { cloudCid = ''; cloudReady = false; cloudSnap = {}; cloudLast = {}; ui.cloudRequests = []; ui.currentUserId = ''; state = normalizeState(null); renderApp(); return; }
+        const p = d.profile;
+        if (!p || p.isActive === false) { ui.loginError = p ? 'This account is disabled. Contact the Owner.' : 'Your access is not approved yet. Ask the Owner to approve your request.'; window.TF_FB.signOut(); return; }
+        cloudCid = p.companyId; cloudUid = d.uid; cloudRole = p.role; cloudReady = false; cloudSnap = {}; cloudLast = {}; cloudDirty = false;
+        state = normalizeState(null);
+        state.users = [{ id: d.uid, name: p.name, username: p.username, password: '', role: p.role, isActive: true }];
+        ui.currentUserId = d.uid; ui.view = firstAllowedView(); ui.loginError = '';
+        window.TF_FB.watch(cloudCid, {
+          slice: function (k, data) {
+            if (cloudDirty && cloudReady) return;
+            cloudSnap[k] = data; applySlice(k, data); state = normalizeState(state); if (data) cloudLast[k] = JSON.stringify(sliceData(k));
+            cloudMaybeReady(); if (cloudReady) softRender();
+          },
+          members: function (list) {
+            state.users = list.map(function (m) { return { id: m.uid, name: m.name, username: m.username, password: '', role: m.role, isActive: m.isActive !== false }; });
+            cloudSnap.members = list; cloudMaybeReady(); if (cloudReady) softRender();
+          },
+          error: function (k) { showToast('Cannot read company data (' + k + '). Check Firestore rules.', 'error'); }
         });
+        if (p.role === 'Owner' || p.role === 'Admin') window.TF_FB.watchRequests(cloudCid, function (l) { ui.cloudRequests = l.filter(function (r) { return r.status === 'pending'; }); softRender(); });
       });
 
       // ---- Auth & Permissions ----
@@ -858,6 +946,7 @@
       }
 
       function autoCompleteEarlierStages(order, targetStage) {
+        return [];
         const stages = state.settings.machineStages;
         const idx = stages.indexOf(targetStage);
         if (idx <= 0) return [];
@@ -945,7 +1034,7 @@
         const orderCoverage = {};
 
         state.orders.forEach(function (o) {
-          const totReq = round2((o.threads || []).reduce(function (s, ot) { return s + (Number(ot.requiredBoxes) || 0); }, 0));
+          const totReq = round2((o.threads || []).reduce(function (s, ot) { return s + Math.max(0, (Number(ot.requiredBoxes) || 0) - usedOf(ot)); }, 0));
           orderCoverage[o.id] = { totalRequired: totReq, totalShortage: 0, shortThreads: [], lines: {} };
         });
 
@@ -958,7 +1047,7 @@
           activeOrders.forEach(function (o) {
             (o.threads || []).forEach(function (ot) {
               if (ot.threadId !== t.id) return;
-              const req = round2(Number(ot.requiredBoxes) || 0);
+              const req = round2(Math.max(0, (Number(ot.requiredBoxes) || 0) - usedOf(ot)));
               if (req <= 0) return;
               totalRequired = round2(totalRequired + req);
               const before = round2(running);
@@ -1300,6 +1389,7 @@
           return;
         }
         // Order form dropdowns
+        if (id === 'of:productType' && ui.orderForm) { ui.orderForm.productType = val; applyWorkflowStages(ui.orderForm); renderModal(); return; }
         if (id === 'of:partyId' && ui.orderForm) {
           ui.orderForm.partyId = val;
           renderModal();
@@ -1539,32 +1629,34 @@
 
       function renderRegisterScreen() {
         const owner = ui.authMode === 'owner', f = ui.regForm || {};
-        const inp = function (label, name, type, val, ac) {
-          return '<div><label class="block text-xs font-semibold text-slate-700 mb-1">' + label + '</label><input type="' + type + '" name="' + name + '" value="' + esc(val || '') + '" autocomplete="' + ac + '" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>';
+        const inp = function (label, name, type, val, ac, ph) {
+          return '<div><label class="block text-xs font-semibold text-slate-700 mb-1">' + label + '</label><input type="' + type + '" name="' + name + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" autocomplete="' + ac + '" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>';
         };
         return '<div class="min-h-screen bg-slate-100 flex items-center justify-center p-4"><div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-7">' +
           '<div class="text-lg font-extrabold tracking-tight text-indigo-700">ThreadFlow</div>' +
-          '<h1 class="text-xl font-bold text-slate-900 mt-3">' + (owner ? 'Create Owner account' : 'Request staff access') + '</h1>' +
-          '<p class="text-xs text-slate-500 mt-1">' + (owner ? 'First-time setup. The Owner controls everything and approves staff.' : 'The Owner must approve your request before you can sign in.') + '</p>' +
+          '<h1 class="text-xl font-bold text-slate-900 mt-3">' + (owner ? 'Register your company' : 'Request staff access') + '</h1>' +
+          '<p class="text-xs text-slate-500 mt-1">' + (owner ? 'You become the Owner. Your data is kept separate from every other company.' : 'Ask your Owner for the company code. They must approve your request before you can sign in.') + '</p>' +
           '<form id="register-form" novalidate class="mt-5 space-y-3.5">' +
-            inp('Full name', 'name', 'text', f.name, 'name') + inp('Username (lowercase, no spaces)', 'username', 'text', f.username, 'username') +
+            (owner ? inp('Company name', 'company', 'text', f.company, 'organization', 'e.g. Shree Embroidery') : inp('Company code (from your Owner)', 'company', 'text', f.company, 'off', 'e.g. c4x9k2ab')) +
+            inp('Your full name', 'name', 'text', f.name, 'name') + inp('Username (lowercase, no spaces)', 'username', 'text', f.username, 'username') +
             (owner ? '' : '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Role</label><select name="role" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white"><option value="Supervisor"' + (f.role !== 'Admin' ? ' selected' : '') + '>Floor Supervisor</option><option value="Admin"' + (f.role === 'Admin' ? ' selected' : '') + '>Admin</option></select></div>') +
             inp('Password (min 6 characters)', 'password', 'password', '', 'new-password') + inp('Confirm password', 'confirm', 'password', '', 'new-password') +
             (ui.regErr ? '<div class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">' + esc(ui.regErr) + '</div>' : '') +
-            '<button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">' + (owner ? 'Create Owner Account' : 'Send Request') + '</button>' +
+            '<button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">' + (owner ? 'Create Company & Owner Account' : 'Send Request') + '</button>' +
           '</form>' +
-          (owner && ui.cloudInit === false ? '' : '<button type="button" data-action="auth-mode" data-mode="login" class="mt-4 text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to sign in</button>') +
+          '<button type="button" data-action="auth-mode" data-mode="login" class="mt-4 text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to sign in</button>' +
         '</div></div>';
       }
 
       function renderRequestsCard() {
         const list = ui.cloudRequests || [];
         return '<section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">' +
+          '<div class="text-xs text-slate-600">Your company code (share it with staff so they can register): <b class="tnum text-slate-900 text-sm select-all">' + esc(cloudCid) + '</b></div>' +
           '<h3 class="text-sm font-bold text-slate-900">Pending Access Requests (' + list.length + ')</h3>' +
           (list.length ? list.map(function (r) {
             return '<div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-xl px-3 py-2"><div><div class="text-sm font-semibold text-slate-900">' + esc(r.name) + '</div><div class="text-xs text-slate-500">' + esc(r.username) + ' &middot; wants ' + esc(r.role) + '</div></div>' +
               '<div class="flex gap-2"><button type="button" data-action="approve-request" data-id="' + esc(r.id) + '" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Approve</button><button type="button" data-action="reject-request" data-id="' + esc(r.id) + '" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50">Reject</button></div></div>';
-          }).join('') : '<p class="text-xs text-slate-500">No pending requests. Staff can register from the sign-in page using &ldquo;Request access&rdquo;.</p>') +
+          }).join('') : '<p class="text-xs text-slate-500">No pending requests.</p>') +
         '</section>';
       }
 
@@ -1600,13 +1692,14 @@
               '<h1 class="text-xl font-bold text-slate-900">Sign in to ThreadFlow</h1>' +
               '<p class="text-xs text-slate-500 mt-1">Enter your account username and password, or use a quick role login below.</p>' +
               '<form id="login-form" novalidate class="mt-5 space-y-3.5">' +
+                (CLOUD ? '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Company code</label><input type="text" name="company" value="' + esc(ui.loginCompany || '') + '" placeholder="e.g. c4x9k2ab" autocomplete="organization" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' : '') +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Username</label><input type="text" name="username" value="' + esc(ui.loginUsername) + '" placeholder="your username" autocomplete="username" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Password / PIN</label><input type="password" name="password" value="' + esc(ui.loginPassword) + '" placeholder="Enter password" autocomplete="current-password" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
                 (ui.regMsg ? '<div class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">' + esc(ui.regMsg) + '</div>' : '') +
                 (ui.loginError ? '<div class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">' + esc(ui.loginError) + '</div>' : '') +
                 '<button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">Sign In</button>' +
               '</form>' +
-              (CLOUD ? '<div class="mt-5 text-xs"><button type="button" data-action="auth-mode" data-mode="' + (ui.cloudInit === false ? 'owner' : 'request') + '" class="font-semibold text-indigo-600 hover:underline">' + (ui.cloudInit === false ? 'First-time setup: create Owner account' : 'New staff? Request access') + '</button></div>' : '') +
+              (CLOUD ? '<div class="mt-5 text-xs flex flex-col gap-1.5"><button type="button" data-action="auth-mode" data-mode="request" class="text-left font-semibold text-indigo-600 hover:underline">New staff? Request access to a company</button><button type="button" data-action="auth-mode" data-mode="owner" class="text-left font-semibold text-slate-500 hover:underline">Register a new company (Owner)</button></div>' : '') +
               (!CLOUD && state.settings.showDemoQuickLogin && quickUsers.length
                 ? '<div class="mt-6 pt-5 border-t border-slate-200">' +
                     '<div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">One-Click Role Login (editable in Settings)</div>' +
@@ -2679,6 +2772,7 @@
         if (can('settings.manage')) {
           tabDefs.push({ id: 'formula', label: 'Saree Rate & Rules' });
           tabDefs.push({ id: 'masters', label: 'Lists & Machines' });
+          tabDefs.push({ id: 'workflows', label: 'Workflows' });
         }
         if (can('users.manage')) tabDefs.push({ id: 'users', label: 'Users & Permissions' });
         if (can('data.manage')) tabDefs.push({ id: 'hosting', label: 'Hosting & Backup' });
@@ -2730,6 +2824,8 @@
               '</div>' +
               '<div class="flex justify-end pt-2"><button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">Save Formula Settings</button></div>' +
             '</form>';
+        } else if (ui.settingsTab === 'workflows' && can('settings.manage')) {
+          body = renderWorkflowSettings();
         } else if (ui.settingsTab === 'masters' && can('settings.manage')) {
           body = '<div class="space-y-5">' +
             '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
@@ -2819,7 +2915,8 @@
 
       // ---- Modals ----
 
-      function openOrderModal(existingOrder) {
+      function openOrderModal() { openOrderModalCore.apply(null, arguments); if (ui.orderForm && !arguments[0]) { applyWorkflowStages(ui.orderForm); renderModal(); } }
+      function openOrderModalCore(existingOrder) {
         if (!can('orders.create')) { showToast('You do not have permission to create or edit orders.', 'error'); return; }
         const s = state.settings;
         const base = Math.max(1, Number(s.workUnitBasePcs) || 100);
@@ -2839,6 +2936,7 @@
             partyOrderNo: existingOrder.partyOrderNo || '',
             designNo: existingOrder.designNo || '',
             workType: existingOrder.workType || (s.workTypes[0] || 'Multi'),
+            productType: existingOrder.productType || (getWorkflows()[0] || {}).name,
             totalPcs: Number(existingOrder.totalPcs) || 0,
             matchingSetLabel: existingOrder.matchingSetLabel || 'None / Single Color',
             showMatchings: hasMatchings,
@@ -2864,7 +2962,8 @@
             partyOrderNo: '',
             designNo: '',
             workType: s.workTypes[0] || 'Multi',
-            totalPcs: 100,
+            productType: (getWorkflows()[0] || {}).name || 'Saree',
+            totalPcs: '',
             matchingSetLabel: 'None / Single Color',
             showMatchings: false,
             status: 'Pending',
@@ -3003,9 +3102,7 @@
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Party Name *</label>' +
                   renderSS({ id: 'of:partyId', value: f.partyId, placeholder: 'Search & select party...', options: state.parties.map(function (p) { return { value: p.id, label: p.name + (p.isActive ? '' : ' (Inactive)'), sub: [p.contactPerson, p.phone].filter(Boolean).join(' · ') }; }) }) +
                 '</div>' +
-                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Thread Party Name</label>' +
-                  renderSS({ id: 'of:threadPartyName', value: f.threadPartyName, placeholder: 'Search or type thread party...', allowClear: true, clearLabel: 'None', allowCustom: true, options: getAllThreadParties().map(function (tp) { return { value: tp, label: tp }; }) }) +
-                '</div>' +
+                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Thread Company <span class="text-slate-400 font-normal">(auto, from selected threads)</span></label><div class="w-full px-3 py-2 text-sm border border-slate-200 bg-slate-50 rounded-xl text-slate-700 min-h-[38px]">' + esc(deriveThreadParty(f.threads) || '—') + '</div></div>' +
               '</div>' +
               '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Order No. by Party *</label><input type="text" data-of="partyOrderNo" value="' + esc(f.partyOrderNo) + '" placeholder="e.g. ML-422" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" />' +
@@ -3014,8 +3111,9 @@
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Design No. / Name *</label><input type="text" data-of="designNo" value="' + esc(f.designNo) + '" placeholder="e.g. D-850 Royal" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" /></div>' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Due Date</label><input type="date" data-of="dueDate" value="' + esc(f.dueDate) + '" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl" /></div>' +
               '</div>' +
+              '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Product Type (sets the machine workflow)</label>' + renderSS({ id: 'of:productType', value: f.productType, options: getWorkflows().map(function (w) { return { value: w.name, label: w.name + '  (' + w.stages.join(' → ') + ')' }; }) }) + '</div>' +
               '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
-                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Total PCS *</label><input type="number" min="1" step="1" data-of="totalPcs" value="' + esc(f.totalPcs) + '" class="w-full px-3 py-2 text-sm font-bold tnum border border-slate-300 rounded-xl" /></div>' +
+                '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Total PCS *</label><input type="number" min="1" step="1" data-of="totalPcs" placeholder="Enter quantity" value="' + esc(f.totalPcs) + '" class="w-full px-3 py-2 text-sm font-bold tnum border border-slate-300 rounded-xl" /></div>' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Work Type</label>' +
                   renderSS({ id: 'of:workType', value: f.workType, placeholder: 'Select work type...', options: state.settings.workTypes.map(function (w) { return { value: w, label: w }; }) }) +
                 '</div>' +
@@ -3110,6 +3208,7 @@
             '<div class="flex items-start justify-between px-5 py-4 border-b border-slate-200 gap-3">' +
               '<div><div class="flex items-center gap-2 flex-wrap"><h3 class="text-base font-bold text-slate-900 tnum">' + esc(o.jobCardNo) + '</h3><span class="text-sm font-semibold text-slate-600">' + esc(o.partyOrderNo) + '</span>' + orderStatusBadge(o.status) + '</div><p class="text-xs text-slate-500 mt-0.5">' + esc(p ? p.name : '') + (o.threadPartyName ? ' · Thread Party: ' + esc(o.threadPartyName) : '') + '</p></div>' +
               '<div class="flex items-center gap-1.5 shrink-0">' +
+                (can('machines.allot') ? '<button type="button" data-action="open-thread-use" data-id="' + esc(o.id) + '" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Log thread use</button>' : '') +
                 '<button type="button" data-action="open-job-card" data-id="' + esc(o.id) + '" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i>Job Card</button>' +
                 (can('orders.create') ? '<button type="button" data-action="edit-order" data-id="' + esc(o.id) + '" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Edit</button>' : '') +
                 '<button type="button" data-close-modal="1" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>' +
@@ -3249,6 +3348,18 @@
               '<label class="inline-flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="isActive"' + (!p || p.isActive ? ' checked' : '') + ' class="rounded border-slate-300 text-indigo-600" />Active Party</label>' +
               '<div class="flex justify-end gap-2 pt-2 border-t border-slate-100"><button type="button" data-close-modal="1" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">Cancel</button><button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">' + (p ? 'Save Changes' : 'Add Party') + '</button></div>' +
             '</form>';
+        } else if (m.type === 'thread-use') {
+          const o = getOrder(m.orderId);
+          if (!o) { ui.activeModal = null; root.innerHTML = ''; return; }
+          const wf = getWorkflow(o);
+          inner = '<div class="flex items-center justify-between px-5 py-4 border-b border-slate-200"><div><h3 class="text-base font-bold text-slate-900">Log thread use — ' + esc(o.jobCardNo) + '</h3><p class="text-xs text-slate-500">Boxes used in earlier stages carry over. Only the remaining boxes count as demand.</p></div><button type="button" data-close-modal="1" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button></div>' +
+            '<div class="p-5 space-y-3 overflow-y-auto custom-scroll max-h-[70vh]">' +
+            '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Stage these boxes were used in</label><select id="use-stage" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">' + wf.stages.map(function (st) { return '<option value="' + esc(st) + '">' + esc(st) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="border border-slate-200 rounded-xl overflow-hidden"><table class="w-full text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="text-left px-3 py-2">Thread</th><th class="px-2 py-2">Needed</th><th class="px-2 py-2">Used</th><th class="px-2 py-2">Left</th><th class="px-2 py-2">Used now</th></tr></thead><tbody>' +
+            (o.threads || []).map(function (ot) { const t = getThread(ot.threadId); const used = usedOf(ot); const req = Number(ot.requiredBoxes) || 0;
+              return '<tr class="border-t border-slate-100"><td class="px-3 py-2 font-medium text-slate-800">' + esc(t ? (t.shadeCode + ' ' + (t.colorName || '')) : ot.threadId) + '</td><td class="px-2 py-2 text-center tnum">' + req + '</td><td class="px-2 py-2 text-center tnum">' + used + '</td><td class="px-2 py-2 text-center tnum font-semibold">' + Math.max(0, round2(req - used)) + '</td><td class="px-2 py-2"><input type="number" min="0" step="0.5" data-use-thread="' + esc(ot.threadId) + '" class="w-20 px-2 py-1 border border-slate-300 rounded-lg tnum" /></td></tr>'; }).join('') +
+            '</tbody></table></div></div>' +
+            '<div class="flex justify-end gap-2 px-5 py-4 border-t border-slate-200"><button type="button" data-close-modal="1" class="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-300">Cancel</button><button type="button" data-action="save-thread-use" data-id="' + esc(o.id) + '" class="px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">Save Usage</button></div>';
         } else if (m.type === 'party-detail') {
           maxW = 'max-w-2xl';
           const p = getParty(m.partyId);
@@ -3439,7 +3550,7 @@
         if (!(f.partyOrderNo || '').trim()) { showToast('Order No. by Party is required.', 'error'); return; }
         if (!(f.designNo || '').trim()) { showToast('Design No. / Name is required.', 'error'); return; }
         const pcs = Math.round(Number(f.totalPcs) || 0);
-        if (pcs <= 0) { showToast('Total PCS must be greater than 0.', 'error'); return; }
+        if (pcs <= 0) { showToast('Enter the order quantity (pcs).', 'error'); return; }
 
         const matchings = f.showMatchings
           ? f.matchings.filter(function (mr) { return (mr.fabricColor || '').trim() || Number(mr.pcs) > 0; }).map(function (mr) {
@@ -3463,7 +3574,8 @@
           saved.partyJobCardDate = f.partyJobCardDate || f.orderDate || getTodayISO();
           saved.dueDate = f.dueDate || '';
           saved.partyId = f.partyId;
-          saved.threadPartyName = (f.threadPartyName || '').trim();
+          saved.threadPartyName = deriveThreadParty(f.threads);
+          saved.productType = f.productType || saved.productType;
           saved.partyOrderNo = f.partyOrderNo.trim();
           saved.designNo = f.designNo.trim();
           saved.workType = f.workType;
@@ -3486,7 +3598,8 @@
             jobCardNo: jc,
             partyId: f.partyId,
             partyOrderNo: f.partyOrderNo.trim(),
-            threadPartyName: (f.threadPartyName || '').trim(),
+            threadPartyName: deriveThreadParty(f.threads),
+            productType: f.productType || (getWorkflows()[0] || {}).name,
             orderDate: f.orderDate || getTodayISO(),
             partyJobCardDate: f.partyJobCardDate || f.orderDate || getTodayISO(),
             dueDate: f.dueDate || '',
@@ -3561,6 +3674,10 @@
         let status = af.isRequired ? af.status : 'Not Allotted';
         if (af.isRequired && af.machineId && status === 'Not Allotted') status = 'Running';
 
+        if (af.isRequired && (status === 'Running' || status === 'Completed')) {
+          const bl = blockersFor(o, af.stage);
+          if (bl.length) { showToast('Cannot start ' + af.stage + ' for ' + o.jobCardNo + ' yet. Finish first: ' + bl.join(', ') + '.', 'error'); return; }
+        }
         const today = getTodayISO();
         const sl = o.allotments[af.stage];
         sl.isRequired = af.isRequired;
@@ -3875,11 +3992,57 @@
         else if (action === 'auth-mode') { ui.authMode = actEl.getAttribute('data-mode'); ui.loginError = ''; ui.regErr = ''; ui.regMsg = ''; renderApp(); }
         else if (action === 'approve-request') {
           const r = (ui.cloudRequests || []).find(function (x) { return x.id === actEl.getAttribute('data-id'); }); if (!r) return;
-          if (state.users.some(function (x) { return x.username.toLowerCase() === r.username; })) { showToast('Username already exists.', 'error'); return; }
-          state.users.push({ id: uid('u'), name: r.name, username: r.username, password: '', role: r.role === 'Admin' ? 'Admin' : 'Supervisor', isActive: true });
-          saveState(); window.TF_FB.deleteRequest(r.id); renderApp(); showToast(r.name + ' approved.', 'success');
+          window.TF_FB.approve(cloudCid, r).then(function () { showToast(r.name + ' approved.', 'success'); }).catch(function () { showToast('Not allowed. Only the Owner can approve Admins.', 'error'); });
         }
-        else if (action === 'reject-request') { window.TF_FB.deleteRequest(actEl.getAttribute('data-id')); showToast('Request rejected.', 'success'); }
+        else if (action === 'reject-request') { window.TF_FB.deleteRequest(cloudCid, actEl.getAttribute('data-id')).then(function () { showToast('Request rejected.', 'success'); }).catch(function () {}); }
+        else if (action.indexOf('wf-') === 0) {
+          if (!can('settings.manage')) { showToast('Permission denied.', 'error'); return; }
+          const wi = parseInt(actEl.getAttribute('data-wi'), 10), st = actEl.getAttribute('data-stage'), wfs0 = getWorkflows();
+          if (action === 'wf-add') {
+            const n = (prompt('Product type name (e.g. Top, Dupatta):') || '').trim(); if (!n) return;
+            if (wfs0.some(function (w) { return w.name.toLowerCase() === n.toLowerCase(); })) { showToast('That product type already exists.', 'error'); return; }
+            wfEdit(function (w) { w.push({ id: uid('wf'), name: n, stages: [], rules: {} }); });
+          } else if (action === 'wf-rename') {
+            const old = wfs0[wi].name, n = (prompt('New name:', old) || '').trim(); if (!n || n === old) return;
+            if (wfs0.some(function (w) { return w.name.toLowerCase() === n.toLowerCase(); })) { showToast('That name is already used.', 'error'); return; }
+            state.orders.forEach(function (o) { if (o.productType === old) o.productType = n; });
+            wfEdit(function (w) { w[wi].name = n; });
+          } else if (action === 'wf-del') {
+            if (wfs0.length < 2) { showToast('Keep at least one product type.', 'error'); return; }
+            if (state.orders.some(function (o) { return o.productType === wfs0[wi].name; })) { showToast('Orders use this product type. Change or delete them first.', 'error'); return; }
+            wfEdit(function (w) { w.splice(wi, 1); });
+          } else if (action === 'wf-stage-add') {
+            const n = (prompt('Stage name (e.g. Border):') || '').trim(); if (!n) return;
+            if (wfs0[wi].stages.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) { showToast('Stage already in this workflow.', 'error'); return; }
+            wfEdit(function (w) { w[wi].stages.push(n); });
+          } else if (action === 'wf-stage-del') {
+            const stillUsed = wfs0.some(function (w, k) { return k !== wi && w.stages.indexOf(st) !== -1; });
+            if (!stillUsed && state.machines.some(function (m) { return m.stageName === st; })) { showToast('Move or delete machines under "' + st + '" first.', 'error'); return; }
+            wfEdit(function (w) { w[wi].stages = w[wi].stages.filter(function (x) { return x !== st; }); Object.keys(w[wi].rules).forEach(function (k) { if (k === st) delete w[wi].rules[k]; else w[wi].rules[k] = w[wi].rules[k].filter(function (x) { return x !== st; }); }); });
+          } else if (action === 'wf-stage-up' || action === 'wf-stage-down') {
+            const arr = wfs0[wi].stages, k = arr.indexOf(st), k2 = action === 'wf-stage-up' ? k - 1 : k + 1; if (k2 < 0 || k2 >= arr.length) return;
+            wfEdit(function (w) { const a = w[wi].stages; const t = a[k]; a[k] = a[k2]; a[k2] = t; });
+          } else if (action === 'wf-req') {
+            const rq = actEl.getAttribute('data-req');
+            wfEdit(function (w) { const r = w[wi].rules; r[st] = r[st] || []; const x = r[st].indexOf(rq); if (x === -1) r[st].push(rq); else r[st].splice(x, 1); });
+          }
+        }
+        else if (action === 'open-thread-use') {
+          if (!can('machines.allot')) { showToast('Permission denied.', 'error'); return; }
+          ui.activeModal = { type: 'thread-use', orderId: actEl.getAttribute('data-id') }; renderModal();
+        }
+        else if (action === 'save-thread-use') {
+          const o = getOrder(actEl.getAttribute('data-id')); if (!o) return;
+          const stage = (document.getElementById('use-stage') || {}).value || '';
+          let n = 0;
+          document.querySelectorAll('[data-use-thread]').forEach(function (inp) {
+            const v = Number(inp.value); if (!(v > 0)) return;
+            const ot = (o.threads || []).find(function (x) { return x.threadId === inp.getAttribute('data-use-thread'); }); if (!ot) return;
+            ot.usageByStage = ot.usageByStage || {}; ot.usageByStage[stage] = round2((Number(ot.usageByStage[stage]) || 0) + v); n++;
+          });
+          if (!n) { showToast('Enter boxes used for at least one thread.', 'error'); return; }
+          saveState(); ui.activeModal = null; renderModal(); renderApp(); showToast('Thread use logged for ' + stage + '. Remaining requirement updated.', 'success');
+        }
         else if (action === 'logout') {
           if (CLOUD && window.TF_FB) window.TF_FB.signOut();
           ui.currentUserId = '';
@@ -3981,6 +4144,10 @@
           const ns = actEl.getAttribute('data-status');
           if (!o || !o.allotments || !o.allotments[st]) return;
           const sl = o.allotments[st];
+          if (ns === 'Running' || ns === 'Completed') {
+            const bl = blockersFor(o, st);
+            if (bl.length) { showToast('Cannot start ' + st + ' for ' + o.jobCardNo + ' yet. Finish first: ' + bl.join(', ') + '.', 'error'); return; }
+          }
           const today = getTodayISO();
           sl.status = ns;
           sl.updatedAt = today;
@@ -4128,7 +4295,7 @@
           if (!(uf.name || '').trim() || !uname || ((!CLOUD || !uf.id) && !(uf.password || '').trim())) { showToast('Name, username, and password are required.', 'error'); return; }
           if (state.users.some(function (u) { return u.id !== uf.id && u.username.toLowerCase() === uname; })) { showToast('Username already exists.', 'error'); return; }
           if (uf.id && (uf.role !== 'Owner' || !uf.isActive) && !state.users.some(function (x) { return x.id !== uf.id && x.role === 'Owner' && x.isActive; })) { showToast('Keep at least one active Owner account.', 'error'); return; }
-          if (CLOUD && !uf.id) { window.TF_FB.createUser(uname + '@threadflow.app', uf.password.trim()).then(function () { showToast('Login created for ' + uname + '.', 'success'); pushCloud(); }).catch(function (err) { showToast('Login not created (' + ((err && err.code) || 'error') + '). Password needs 6+ characters.', 'error'); }); }
+          if (CLOUD) { if (!uf.id) { showToast('Staff join by registering with your company code; you approve them here.', 'error'); return; } window.TF_FB.updateMember(uf.id, { name: uf.name.trim(), role: uf.role, isActive: !!uf.isActive }).then(function () { showToast('User updated.', 'success'); }).catch(function () { showToast('Not allowed by security rules.', 'error'); }); ui.activeModal = null; ui.userFormState = null; renderModal(); return; }
           if (uf.id) { const u = state.users.find(function (x) { return x.id === uf.id; }); if (u) Object.assign(u, { name: uf.name.trim(), username: uname, password: CLOUD ? '' : (uf.password || '').trim(), role: uf.role, isActive: !!uf.isActive }); }
           else { state.users.push({ id: uid('u'), name: uf.name.trim(), username: uname, password: CLOUD ? '' : (uf.password || '').trim(), role: uf.role, isActive: !!uf.isActive }); }
           saveState(); ui.activeModal = null; ui.userFormState = null; renderModal(); renderApp(); showToast('User account saved.', 'success');
@@ -4137,6 +4304,7 @@
           if (!can('users.manage') || id === ui.currentUserId) return;
           const u = state.users.find(function (x) { return x.id === id; }); if (!u) return;
           if (u.role === 'Owner' && !state.users.some(function (x) { return x.id !== id && x.role === 'Owner' && x.isActive; })) { showToast('Keep at least one active Owner account.', 'error'); return; }
+          if (CLOUD) { openConfirm({ title: 'Remove ' + u.name + '?', message: 'They lose access to this company immediately.', confirmLabel: 'Remove', danger: true, onConfirm: function () { window.TF_FB.deleteMember(id).catch(function () { showToast('Only the Owner can remove users.', 'error'); }); } }); return; }
           openConfirm({ title: 'Delete user ' + u.name + '?', message: 'This user will no longer be able to sign in.', confirmLabel: 'Delete', danger: true, onConfirm: function () {
             state.users = state.users.filter(function (x) { return x.id !== id; });
             saveState(); renderApp(); showToast('Deleted user ' + u.username + '.', 'info');
@@ -4383,20 +4551,30 @@
         if (form.id === 'register-form') {
           e.preventDefault();
           const fd = new FormData(form);
+          const co = String(fd.get('company') || '').trim();
           const name = String(fd.get('name') || '').trim(), un = String(fd.get('username') || '').trim().toLowerCase();
           const pw = String(fd.get('password') || ''), pw2 = String(fd.get('confirm') || '');
           const role = fd.get('role') === 'Admin' ? 'Admin' : 'Supervisor';
-          ui.regForm = { name: name, username: un, role: role };
+          const isOwnerReg = ui.authMode === 'owner';
+          ui.regForm = { company: co, name: name, username: un, role: role };
           ui.regErr = '';
-          if (!name) ui.regErr = 'Enter your full name.';
+          if (!co) ui.regErr = isOwnerReg ? 'Enter your company name.' : 'Enter the company code.';
+          else if (!isOwnerReg && !/^[a-z0-9]{4,20}$/i.test(co)) ui.regErr = 'Company code looks wrong. Ask your Owner.';
+          else if (!name) ui.regErr = 'Enter your full name.';
           else if (!/^[a-z0-9._-]{3,20}$/.test(un)) ui.regErr = 'Username: 3-20 letters, numbers, dot, dash or underscore.';
           else if (pw.length < 6) ui.regErr = 'Password must be at least 6 characters.';
           else if (pw !== pw2) ui.regErr = 'Passwords do not match.';
           if (ui.regErr) { renderApp(); return; }
-          const email = un + '@threadflow.app';
-          const fail = function (err) { ui.regErr = (err && err.code === 'auth/email-already-in-use') ? 'That username is already taken.' : 'Could not complete (' + ((err && err.code) || 'error') + ').'; renderApp(); };
-          if (ui.authMode === 'owner') { cloudPendingOwner = { name: name, username: un }; window.TF_FB.registerOwner(email, pw).catch(fail); }
-          else window.TF_FB.requestAccess(email, pw, { name: name, username: un, role: role, status: 'pending', createdAt: Date.now() }).then(function () { ui.authMode = 'login'; ui.regMsg = 'Request sent. You can sign in after the Owner approves it.'; ui.loginUsername = un; renderApp(); }).catch(fail);
+          const fail = function (err) { ui.regErr = (err && err.code === 'auth/email-already-in-use') ? 'That username is already taken in this company.' : 'Could not complete (' + ((err && err.code) || 'error') + ').'; renderApp(); };
+          if (isOwnerReg) {
+            const cid = 'c' + Math.random().toString(36).slice(2, 9);
+            try { localStorage.setItem('tf_company', cid); } catch (x) {}
+            ui.loginCompany = cid;
+            window.TF_FB.registerOwner(un + '@' + cid + '.threadflow.app', pw, cid, { name: name, username: un, companyName: co }).then(function () { showToast('Company created. Your company code is ' + cid + ' (see Settings → Users).', 'success'); }).catch(fail);
+          } else {
+            const cid = co.toLowerCase();
+            window.TF_FB.requestAccess(un + '@' + cid + '.threadflow.app', pw, cid, { name: name, username: un, role: role, status: 'pending', createdAt: Date.now() }).then(function () { ui.authMode = 'login'; ui.loginCompany = cid; ui.regMsg = 'Request sent. You can sign in after the Owner approves it.'; ui.loginUsername = un; renderApp(); }).catch(fail);
+          }
           return;
         }
         if (form.id === 'login-form') {
@@ -4406,7 +4584,7 @@
           const pwd = String(fd.get('password') || '').trim();
           ui.loginUsername = uname;
           ui.loginPassword = '';
-          if (CLOUD) { ui.loginError = ''; window.TF_FB.signIn(uname + '@threadflow.app', pwd).catch(function () { ui.loginError = 'Invalid username or password.'; renderApp(); }); return; }
+          if (CLOUD) { const co = String(fd.get('company') || '').trim().toLowerCase(); ui.loginCompany = co; try { localStorage.setItem('tf_company', co); } catch (e) {} ui.loginError = ''; if (!co || !uname || !pwd) { ui.loginError = 'Enter company code, username and password.'; renderApp(); return; } window.TF_FB.signIn(uname + '@' + co + '.threadflow.app', pwd).catch(function () { ui.loginError = 'Invalid company code, username or password.'; renderApp(); }); return; }
           const found = state.users.find(function (u) { return u.username.toLowerCase() === uname && u.password === pwd; });
           if (!found) { ui.loginError = 'Invalid username or password.'; renderApp(); return; }
           if (!found.isActive) { ui.loginError = 'This account is disabled. Contact the Owner.'; renderApp(); return; }
