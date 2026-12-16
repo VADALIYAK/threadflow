@@ -117,6 +117,15 @@
     .animate-modal {
       animation: fadeSlideUp 0.14s ease-out;
     }
+    .guide-body ul { list-style: disc; padding-left: 1.25rem; }
+    .guide-body ol { list-style: decimal; padding-left: 1.25rem; }
+    .guide-body li { margin: 0.25rem 0; }
+    .guide-body h3 { font-weight: 700; color: #0f172a; margin-top: 0.9rem; font-size: 0.9rem; }
+    .guide-body table { width: 100%; font-size: 12px; border-collapse: collapse; display: block; overflow-x: auto; }
+    .guide-body th, .guide-body td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .guide-body th { background: #f8fafc; }
+    .guide-body .tip { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 8px 12px; }
+    .guide-body .warn { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 8px 12px; }
     :focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { .animate-modal { animation: none; } * { scroll-behavior: auto !important; } }
     @media print {
@@ -685,7 +694,7 @@
 
       const ui = {
         currentUserId: CLOUD ? '' : loadSessionUserId(),
-        authMode: 'login', loginCompany: (function () { try { return localStorage.getItem('tf_company') || ''; } catch (e) { return ''; } })(), regMsg: '', regErr: '', regForm: null, cloudRequests: [],
+        authMode: 'login', guideSearch: '', loginCompany: (function () { try { return localStorage.getItem('tf_company') || ''; } catch (e) { return ''; } })(), regMsg: '', regErr: '', regForm: null, cloudRequests: [],
         loginError: '',
         loginUsername: '',
         loginPassword: '',
@@ -1688,6 +1697,224 @@
         '</section>';
       }
 
+
+      const GUIDE_SECTIONS = [
+        { id: 'welcome', title: '1. Welcome: what ThreadFlow does', html: `
+          <p>ThreadFlow runs an embroidery workshop from one screen: <b>orders (job cards)</b>, <b>thread stock</b>, <b>machines</b> and <b>daily stock counts</b>. It tells you what is running, what is stuck, which thread is short, and what to reorder.</p>
+          <h3>How the pieces fit together</h3>
+          <ol>
+            <li><b>Parties</b> are your customers. Every order belongs to a party.</li>
+            <li><b>Threads</b> (Thread Stock) are your shade list with boxes in stock. Orders reserve boxes from these.</li>
+            <li><b>Workflows</b> define the stages for each product type (for example Saree: C, Blouse, Pallu, Skirt).</li>
+            <li><b>Machines</b> are the machines that work on each stage.</li>
+            <li><b>Orders</b> use a party, a product type, quantity and threads. Each order moves through its workflow stages on machines.</li>
+            <li><b>Daily Stock Update</b> records thread coming in, going back to the company, and the closing count. Usage is calculated for you.</li>
+            <li><b>Dashboard and Reports</b> summarise everything and export CSV files.</li>
+          </ol>
+          <p class="tip">Your data is saved in your Firebase account, so the Owner, Admin and Supervisors see the same live information on their own phones.</p>` },
+        { id: 'setup', title: '2. First-time setup checklist (Owner)', html: `
+          <p>Do these in order. The Dashboard shows a checklist that ticks itself off as you go.</p>
+          <ol>
+            <li><b>Register your company.</b> On the sign-in page choose <i>Register a new company (Owner)</i>. Enter the company name, your name, a username and a password (6+ characters).</li>
+            <li><b>Write down your company code.</b> Open <i>Settings &rarr; Users &amp; Permissions</i>. Staff need this code once, when they request access.</li>
+            <li><b>Set your lists.</b> In <i>Settings &rarr; Lists &amp; Machines</i> add thread companies, work types and matching options you use.</li>
+            <li><b>Check the rate rule.</b> In <i>Settings &rarr; Saree Rate &amp; Rules</i> confirm the default (12 boxes per 100 pcs) and any per-work-type rates.</li>
+            <li><b>Set up workflows.</b> In <i>Settings &rarr; Workflows</i> review Saree and add other product types (Top, Dupatta...). See section 8.</li>
+            <li><b>Add machines.</b> In <i>Settings &rarr; Lists &amp; Machines</i> add each machine and choose its stage.</li>
+            <li><b>Add parties.</b> Open <i>Party Info</i> and add your customers.</li>
+            <li><b>Add threads with opening stock.</b> Open <i>Thread Stock</i> and add each shade with its current boxes and a minimum buffer.</li>
+            <li><b>Invite staff.</b> Give them the company code. They request access, and you approve them under Users &amp; Permissions.</li>
+            <li><b>Create a test order</b> and move it through the stages to see how everything behaves. Then create real orders.</li>
+            <li><b>Take a backup</b> in <i>Settings &rarr; Hosting &amp; Backup</i>.</li>
+          </ol>` },
+        { id: 'login', title: '3. Signing in, registering and the company code', html: `
+          <ul>
+            <li><b>Sign in</b> with just your username and password. There is no company code at sign-in.</li>
+            <li><b>Owner:</b> use <i>Register a new company (Owner)</i> once. This creates your company and your account.</li>
+            <li><b>Staff:</b> use <i>New staff? Request access</i>. Enter the company code from your Owner, your name, a username, a role (Admin or Floor Supervisor) and a password. The company code is needed only this one time.</li>
+            <li>After you request access, you cannot sign in until the Owner approves you. The sign-in page will say your access is not approved yet.</li>
+            <li><b>Usernames are unique across the whole app.</b> If yours is taken, pick another, such as <i>ravi.shree</i>.</li>
+            <li><b>Forgot a password?</b> There is no email reset. The Owner removes the user (Settings &rarr; Users) and the person registers again, or the Owner deletes the login in the Firebase console under Authentication.</li>
+            <li>If you sign in and see <b>Finish setting up your account</b>, your login exists but is not linked to a company. Owners can finish setup there. Staff should sign out and ask the Owner for approval.</li>
+          </ul>` },
+        { id: 'roles', title: '4. Roles and permission levels', html: `
+          <table>
+            <tr><th>Level</th><th>Role</th><th>Can do</th><th>Cannot do</th></tr>
+            <tr><td>1</td><td>Owner</td><td>Everything: staff approval, permissions, settings, backup, reset, all orders and stock.</td><td>Nothing is blocked.</td></tr>
+            <tr><td>2</td><td>Admin</td><td>Orders, stock, machines, reports, parties, settings and workflows.</td><td>Manage users and permissions, backup, import or reset data.</td></tr>
+            <tr><td>3</td><td>Supervisor</td><td>See the dashboard, orders, reports and parties. Allot machines, change stage status, do daily stock entries.</td><td>Create or delete orders, edit settings or workflows, manage users.</td></tr>
+          </table>
+          <ul>
+            <li>The Owner can fine-tune Admin and Supervisor permissions under <i>Settings &rarr; Users &amp; Permissions</i> and can press <b>Reset to default levels</b> at any time.</li>
+            <li>The database enforces the important limits too: only Owner and Admin can change settings and parties, only the Owner can create Admins, and a Supervisor cannot shrink the order, thread or ledger lists (so cannot delete records).</li>
+          </ul>` },
+        { id: 'parties', title: '5. Parties (customers)', html: `
+          <p>Open <b>Party Info</b> to add a party with name, contact person, phone and address. Click a party to see all its orders. Archive a party instead of deleting it when you stop working with them, so old orders keep their history.</p>` },
+        { id: 'threads', title: '6. Thread Stock (thread master)', html: `
+          <p>Each thread is one shade from one company. Add it once, then use it in many orders.</p>
+          <ul>
+            <li><b>Shade code, color name, thread type, thread company</b> identify the thread. The company is stored here, so you never type it again on an order.</li>
+            <li><b>Cones per box</b> (normally 12) and <b>current stock</b> in boxes.</li>
+            <li><b>Minimum buffer</b>: the stock level you never want to go below. Threads at or below it are flagged LOW.</li>
+          </ul>
+          <p>The <b>Reorder list</b> shows what to buy: boxes needed by open orders, plus your buffer, minus what you hold.</p>` },
+        { id: 'machines', title: '7. Machines', html: `
+          <p>Add machines in <i>Settings &rarr; Lists &amp; Machines</i>: a name, the stage it works on, an operator and a status.</p>
+          <ul>
+            <li><b>RUNNING</b> is set automatically when a stage is running on the machine. <b>IDLE</b> means free. <b>MAINTENANCE</b> stays until you change it.</li>
+            <li><b>Machine Tracking</b> shows a floor board per stage: what is running, what is queued and what is waiting for allotment.</li>
+            <li>Remove a stage only after you move or delete the machines under it.</li>
+          </ul>` },
+        { id: 'workflows', title: '8. Workflows by product type', html: `
+          <p>Open <i>Settings &rarr; Workflows</i> (Owner and Admin). A workflow is the ordered list of stages for one product type.</p>
+          <ol>
+            <li>Click <b>New Product Type</b> and name it (Saree, Top, Dupatta...).</li>
+            <li>Click <b>Add stage</b> for each step. Use the arrows to reorder.</li>
+            <li>For each stage, tick the stages that <b>must finish first</b>. This is the blocking rule.</li>
+          </ol>
+          <h3>Default Saree workflow</h3>
+          <p>Stages: C, Blouse, Pallu, Skirt. Pallu and Skirt require C and Blouse to be finished first. C and Blouse can run at the same time.</p>
+          <p class="tip">When you create an order, pick its <b>Product Type</b>. The order then uses that workflow's stages and rules. Workflows are saved with your company settings.</p>` },
+        { id: 'orders', title: '9. Creating and editing orders', html: `
+          <ol>
+            <li>Open <b>Orders</b> and click <b>New Order</b>.</li>
+            <li>Choose the <b>party</b> and enter the party order number and design number.</li>
+            <li>Choose the <b>Product Type</b> (this sets the workflow and the required stages).</li>
+            <li>Type the <b>Total PCS</b>. The field starts empty on purpose, so enter the real quantity.</li>
+            <li>Choose the <b>work type</b> (Multi, Zari, Coding...). It sets the box rate per 100 pcs.</li>
+            <li>Add <b>threads</b> for the design. The <b>Thread Company</b> shows automatically from the threads you choose.</li>
+            <li>Set order date, due date and notes, then <b>Save</b>.</li>
+          </ol>
+          <ul>
+            <li>Each order gets a job card number (JC-101, JC-102...). You can print the job card.</li>
+            <li>Order status updates itself from the stages (Pending, Waiting for Thread, In Production, Completed). If you choose a status yourself when editing, the app keeps your choice.</li>
+            <li><b>Dispatched</b>, <b>On Hold</b> and <b>Cancelled</b> are set by you.</li>
+          </ul>` },
+        { id: 'boxes', title: '10. How thread boxes are calculated', html: `
+          <h3>Requirement per thread</h3>
+          <p><b>Boxes = (PCS &divide; base pcs) &times; rate.</b> Example: 100 pcs at 12 boxes per 100 pcs needs 12 boxes of <i>each</i> thread. An order with 5 threads therefore needs 5 &times; 12 = 60 boxes in total, counted <b>once</b> for the whole order, not once per stage.</p>
+          <h3>Carry-over across stages (no double counting)</h3>
+          <ul>
+            <li>Threads are used across C, Blouse, Pallu and Skirt. Record what each stage used with <b>Log thread use</b> (button on the order).</li>
+            <li>Choose the stage, type the boxes used per thread, and save. The table shows <b>Needed, Used and Left</b>.</li>
+            <li>Only the <b>Left</b> boxes count as demand for shortage and reorder. Boxes already used in an earlier stage are not required again.</li>
+          </ul>
+          <h3>Shortage (FIFO)</h3>
+          <p>Stock is given to orders in due-date order (earliest first). If stock runs out, later orders show a shortage for that thread and the order status becomes <i>Waiting for Thread</i>.</p>
+          <p class="warn">Log use when a stage finishes. Daily closing deducts stock as threads leave the shelf, while Log thread use tells the order how much of its need is already met.</p>` },
+        { id: 'allot', title: '11. Machine allotment and stage blocking', html: `
+          <p>Open <b>Machine Tracking</b> or an order to allot a machine to a stage and change its status.</p>
+          <table>
+            <tr><th>Status</th><th>Meaning</th></tr>
+            <tr><td>Not Allotted</td><td>No machine chosen yet.</td></tr>
+            <tr><td>Queued</td><td>Machine chosen, waiting its turn.</td></tr>
+            <tr><td>Running</td><td>Being embroidered now.</td></tr>
+            <tr><td>Stuck / On Hold</td><td>Problem or waiting. A reason is required.</td></tr>
+            <tr><td>Completed</td><td>Stage finished.</td></tr>
+          </table>
+          <h3>Blocking rule</h3>
+          <p>You cannot start or complete a stage while a stage it depends on is unfinished. For a Saree, Pallu and Skirt are blocked until C and Blouse are Completed. The message names exactly which stages to finish first. Stages are not completed for you automatically.</p>
+          <p class="tip">A stage that an order does not use (for example the product has no Skirt) is marked not required and never blocks anything.</p>` },
+        { id: 'daily', title: '12. Daily Stock Update', html: `
+          <p>Open <b>Daily Stock Update</b>, choose the date, then pick a mode:</p>
+          <ul>
+            <li><b>Stock In</b>: boxes received from the thread company.</li>
+            <li><b>Return</b>: boxes sent back to the company.</li>
+            <li><b>Closing Count</b>: the boxes you physically count at the end of the day. The difference from the expected stock is recorded as automatic stock-out (usage).</li>
+          </ul>
+          <ul>
+            <li>You can add a note to any entry. Every change is kept in the stock ledger with who made it.</li>
+            <li>Entries for past dates are allowed and keep later balances correct.</li>
+            <li>A closing count that equals expected stock creates no entry.</li>
+          </ul>` },
+        { id: 'reports', title: '13. Dashboard, Reports and exports', html: `
+          <ul>
+            <li><b>Dashboard</b>: active job cards, shortage boxes, stuck stages, low threads and machine status at a glance.</li>
+            <li><b>Reports</b>: thread requirement by order, shade totals, consumption over a date range. Filter by party, thread company and status.</li>
+            <li><b>Export CSV</b> buttons download the data for Excel.</li>
+            <li>Threads can be assigned or edited from Reports if you set up an order first and add its threads later.</li>
+          </ul>` },
+        { id: 'users', title: '14. Managing staff', html: `
+          <ol>
+            <li>Staff register with your company code. Their request appears in <i>Settings &rarr; Users &amp; Permissions &rarr; Pending Access Requests</i>.</li>
+            <li>Click <b>Approve</b> (or <b>Reject</b>). Only the Owner can approve an Admin.</li>
+            <li>Use the edit button on a user to change the role or switch the account off.</li>
+            <li>Removing a user stops their access immediately. Their sign-in login can also be deleted in Firebase &rarr; Authentication if you want to reuse the username.</li>
+          </ol>
+          <p class="warn">Always keep at least one active Owner. The app blocks removing the last one.</p>` },
+        { id: 'backup', title: '15. Backup, restore and reset', html: `
+          <ul>
+            <li>Open <i>Settings &rarr; Hosting &amp; Backup</i> (Owner). Use <b>Export Backup JSON</b> regularly, at least monthly.</li>
+            <li><b>Import</b> replaces current data after a confirmation. Only import a file you exported yourself.</li>
+            <li>Free Firebase has a size limit per document. Very old stock entries add up, so exports also let you keep history safely.</li>
+          </ul>` },
+        { id: 'security', title: '16. Security and privacy', html: `
+          <ul>
+            <li>Each company's data lives in its own area of the database. Another company cannot read or change it.</li>
+            <li>Roles and company membership are stored in a protected profile that users cannot edit for themselves.</li>
+            <li>The Firebase API key in the page is public by design. Protection comes from sign-in and the database rules.</li>
+            <li>Optional extra protection: turn on Firebase App Check (see your setup notes).</li>
+            <li>Share the company code only with your own staff.</li>
+          </ul>` },
+        { id: 'faq', title: '17. Troubleshooting and FAQ', html: `
+          <table>
+            <tr><th>Problem</th><th>What to do</th></tr>
+            <tr><td>"Your access is not approved yet"</td><td>The Owner has not approved your request. Ask them to open Settings &rarr; Users &rarr; Pending Access Requests.</td></tr>
+            <tr><td>"Invalid username or password"</td><td>Check spelling. Usernames are lowercase. Ask the Owner to remove and re-add you if you forgot the password.</td></tr>
+            <tr><td>"That username is already taken"</td><td>Pick a different username.</td></tr>
+            <tr><td>Cannot start Pallu or Skirt</td><td>Finish the stages named in the message (for a Saree, C and Blouse).</td></tr>
+            <tr><td>Order shows Waiting for Thread</td><td>Stock is short for a thread. Check Thread Stock, add stock in Daily Stock Update.</td></tr>
+            <tr><td>Shortage looks too high</td><td>Use Log thread use for stages already completed so used boxes stop counting as demand.</td></tr>
+            <tr><td>A setting will not save</td><td>Your role may not allow it. Ask the Owner or Admin.</td></tr>
+            <tr><td>Changes not showing on another phone</td><td>Check internet. Pull to refresh. Data syncs live when both are online.</td></tr>
+            <tr><td>Page looks old after an update</td><td>Hard refresh (Ctrl + Shift + R) or reopen the page.</td></tr>
+          </table>` },
+        { id: 'glossary', title: '18. Glossary', html: `
+          <table>
+            <tr><th>Term</th><th>Meaning</th></tr>
+            <tr><td>Job card</td><td>The internal record and printout for one order.</td></tr>
+            <tr><td>Party</td><td>Your customer.</td></tr>
+            <tr><td>Stage</td><td>One step of production, such as C or Pallu.</td></tr>
+            <tr><td>Workflow</td><td>The ordered stages and rules for a product type.</td></tr>
+            <tr><td>Shade</td><td>One thread colour.</td></tr>
+            <tr><td>Box</td><td>The thread stock unit (usually 12 cones).</td></tr>
+            <tr><td>Buffer</td><td>The minimum stock you always want to keep.</td></tr>
+            <tr><td>FIFO</td><td>First in, first out. Earliest due orders get stock first.</td></tr>
+            <tr><td>Closing count</td><td>The physical count at end of day used to work out usage.</td></tr>
+          </table>` }
+      ];
+
+      function renderGuide() {
+        const q = (ui.guideSearch || '').trim().toLowerCase();
+        const secs = GUIDE_SECTIONS.filter(function (sec) { return !q || (sec.title + ' ' + sec.html.replace(/<[^>]+>/g, ' ')).toLowerCase().indexOf(q) !== -1; });
+        return '<div class="mb-5 bg-indigo-50 border border-indigo-200 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-2"><div class="text-sm text-indigo-900">Want the full manual with setup steps, screenshots-free walkthroughs and troubleshooting?</div><a href="wiki.html" target="_blank" rel="noopener" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">Open the ThreadFlow Wiki</a></div>' +
+          '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+          '<aside class="lg:col-span-3"><div class="lg:sticky lg:top-4 bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-sm">' +
+            '<input type="search" data-bind="guideSearch" value="' + esc(ui.guideSearch || '') + '" placeholder="Search the guide..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />' +
+            '<div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 pt-1">Contents</div>' +
+            '<div class="max-h-[60vh] overflow-y-auto custom-scroll space-y-0.5">' + GUIDE_SECTIONS.map(function (sec) {
+              return '<button type="button" data-action="guide-jump" data-id="' + sec.id + '" class="block w-full text-left text-xs px-2 py-1.5 rounded-lg hover:bg-slate-100 ' + (secs.indexOf(sec) === -1 ? 'text-slate-300' : 'text-slate-700') + '">' + esc(sec.title) + '</button>';
+            }).join('') + '</div></div></aside>' +
+          '<div class="lg:col-span-9 space-y-5">' + (secs.length ? secs.map(function (sec) {
+            return '<section id="guide-' + sec.id + '" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm scroll-mt-4"><h2 class="text-lg font-bold text-slate-900 mb-3">' + esc(sec.title) + '</h2><div class="guide-body text-sm text-slate-700 space-y-3 leading-relaxed">' + sec.html + '</div></section>';
+          }).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No guide sections match your search.</div>') + '</div></div>';
+      }
+
+      function renderSetupChecklist() {
+        if (!(can('settings.manage') || can('users.manage'))) return '';
+        const steps = [
+          ['Add your parties (customers)', state.parties.length > 0, 'parties'],
+          ['Add threads with opening stock', state.threads.length > 0, 'stock'],
+          ['Add your machines', state.machines.length > 0, 'settings'],
+          ['Create your first order', state.orders.length > 0, 'orders']
+        ];
+        if (steps.every(function (x) { return x[1]; })) return '';
+        return '<section class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 mb-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-sm font-bold text-indigo-900">Getting started</h3><p class="text-xs text-indigo-700 mt-0.5">Complete these steps to start running your shop.</p></div><button type="button" data-nav="guide" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">Open the full Setup Guide</button></div>' +
+          '<ul class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">' + steps.map(function (x) {
+            return '<li><button type="button" data-nav="' + x[2] + '" class="w-full text-left flex items-center gap-2 text-sm px-3 py-2 rounded-xl bg-white border border-indigo-100 hover:border-indigo-300"><span class="inline-flex w-5 h-5 items-center justify-center rounded-full text-[11px] font-bold ' + (x[1] ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500') + '">' + (x[1] ? '&#10003;' : '&bull;') + '</span><span class="' + (x[1] ? 'text-slate-400 line-through' : 'text-slate-800') + '">' + esc(x[0]) + '</span></button></li>';
+          }).join('') + '</ul></section>';
+      }
+
       function renderRequestsCard() {
         const list = ui.cloudRequests || [];
         return '<section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">' +
@@ -1710,28 +1937,11 @@
         }).filter(Boolean);
 
         return '<div class="min-h-screen bg-slate-100 flex items-center justify-center p-4">' +
-          '<div class="w-full max-w-4xl bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden grid grid-cols-1 md:grid-cols-12">' +
-            '<div class="md:col-span-5 bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white p-7 sm:p-8 flex flex-col justify-between gap-6">' +
-              '<div>' +
-                '<div class="flex items-center gap-2.5">' +
-                  '<div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center">' +
-                    '<svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="3" rx="1"/><rect x="6" y="17" width="12" height="3" rx="1"/><path d="M8 7v10M16 7v10M8 10h8M8 14h8"/></svg>' +
-                  '</div>' +
-                  '<div><div class="text-lg font-extrabold tracking-tight leading-none">ThreadFlow</div><div class="text-xs text-indigo-200 mt-1">Embroidery Order Manager</div></div>' +
-                '</div>' +
-                '<h2 class="text-2xl font-bold leading-snug mt-7">Saree production, thread stock &amp; machine tracking in one place.</h2>' +
-                '<p class="text-xs text-indigo-200/90 mt-2.5 leading-relaxed">Role-based access for Owner, Admin, and Floor Supervisor with auto thread stock-out calculation and sequential C &rarr; Blouse &rarr; Pallu &rarr; Skirt tracking.</p>' +
-              '</div>' +
-              '<div class="grid grid-cols-2 gap-2.5 tnum">' +
-                '<div class="bg-white/10 border border-white/15 rounded-xl p-3"><div class="text-xl font-bold">' + an.activeOrders.length + '</div><div class="text-[11px] text-indigo-200">Active Job Cards</div></div>' +
-                '<div class="bg-white/10 border border-white/15 rounded-xl p-3"><div class="text-xl font-bold">' + esc(fmtQty(an.totalShortBoxes, ru)) + '</div><div class="text-[11px] text-indigo-200">Shortage Boxes</div></div>' +
-                '<div class="bg-white/10 border border-white/15 rounded-xl p-3"><div class="text-xl font-bold">' + esc(fmtQty(state.settings.defaultBoxesPerUnit)) + ' box</div><div class="text-[11px] text-indigo-200">Per ' + state.settings.workUnitBasePcs + ' PCS</div></div>' +
-                '<div class="bg-white/10 border border-white/15 rounded-xl p-3"><div class="text-xl font-bold">' + state.settings.machineStages.length + ' stages</div><div class="text-[11px] text-indigo-200 truncate">' + esc(state.settings.machineStages.join(' → ')) + '</div></div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="md:col-span-7 p-7 sm:p-9 flex flex-col justify-center">' +
+          '<div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">' +
+            '<div class="p-7 sm:p-9 flex flex-col justify-center">' +
+              '<div class="flex items-center gap-2.5 mb-6"><div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center"><svg viewBox="0 0 24 24" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="3" rx="1"/><rect x="6" y="17" width="12" height="3" rx="1"/><path d="M8 7v10M16 7v10M8 10h8M8 14h8"/></svg></div><div><div class="text-lg font-extrabold tracking-tight leading-none text-slate-900">ThreadFlow</div><div class="text-xs text-slate-500 mt-1">Embroidery Order Manager</div></div></div>' +
               '<h1 class="text-xl font-bold text-slate-900">Sign in to ThreadFlow</h1>' +
-              '<p class="text-xs text-slate-500 mt-1">Enter your account username and password, or use a quick role login below.</p>' +
+              '<p class="text-xs text-slate-500 mt-1">' + (CLOUD ? 'Enter your username and password.' : 'Enter your account username and password, or use a quick role login below.') + '</p>' +
               '<form id="login-form" novalidate class="mt-5 space-y-3.5">' +
                                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Username</label><input type="text" name="username" value="' + esc(ui.loginUsername) + '" placeholder="your username" autocomplete="username" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
                 '<div><label class="block text-xs font-semibold text-slate-700 mb-1">Password / PIN</label><input type="password" name="password" value="' + esc(ui.loginPassword) + '" placeholder="Enter password" autocomplete="current-password" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" /></div>' +
@@ -1777,7 +1987,8 @@
         return null;
       }
 
-      function renderDashboard(an) {
+      function renderDashboard(an) { return renderSetupChecklist() + renderDashboardCore(an); }
+      function renderDashboardCore(an) {
         const ru = !!state.settings.roundUpShortages;
         const pendingPcs = an.activeOrders.reduce(function (s, o) { return s + (Number(o.totalPcs) || 0); }, 0);
         let stuckCount = 0;
@@ -3459,10 +3670,12 @@
         { id: 'daily-stock', perm: 'daily.update', label: 'Daily Stock Update', title: 'Daily Thread Stock Update', sub: 'Stock In, Return to Company, and Closing Count auto stock-out', icon: 'calendar-plus' },
         { id: 'reports', perm: 'reports.view', label: 'Reports', title: 'Reports & Thread Requirements', sub: 'Design thread requirements, auto stock-out, and order status', icon: 'bar-chart-3' },
         { id: 'parties', perm: 'parties.view', label: 'Parties', title: 'Party Info', sub: 'Client directory and order history', icon: 'users' },
+        { id: 'guide', perm: 'public', label: 'Guide', title: 'ThreadFlow Guide', sub: 'Setup, how-tos, rules and answers in one place', icon: 'book-open' },
         { id: 'settings', perm: 'settings.any', label: 'Settings', title: 'Settings, Logins & Permissions', sub: '12 box / 100 PCS saree rule, masters, roles, and free hosting', icon: 'settings' }
       ];
 
       function canSeeNav(item) {
+        if (item.perm === 'public') return true;
         if (item.perm === 'settings.any') return can('settings.manage') || can('users.manage') || can('data.manage');
         return can(item.perm);
       }
@@ -3537,6 +3750,7 @@
         else if (ui.view === 'reports') viewHtml = renderReports(an);
         else if (ui.view === 'parties') viewHtml = renderParties();
         else if (ui.view === 'settings') viewHtml = renderSettings();
+        else if (ui.view === 'guide') viewHtml = renderGuide();
 
         appEl.className = 'min-h-screen flex';
         appEl.innerHTML =
@@ -4088,6 +4302,7 @@
           if (!can('users.manage')) { showToast('Permission denied.', 'error'); return; }
           openConfirm({ title: 'Reset permissions to default levels?', message: 'Admin and Supervisor permissions go back to the standard levels. Owner is unchanged.', confirmLabel: 'Reset', danger: true, onConfirm: function () { state.rolePermissions = defaultRolePermissions(); saveState(); renderApp(); showToast('Permissions reset to default levels.', 'success'); } });
         }
+        else if (action === 'guide-jump') { const el = document.getElementById('guide-' + actEl.getAttribute('data-id')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (action === 'logout') {
           if (CLOUD && window.TF_FB) window.TF_FB.signOut();
           ui.currentUserId = '';
