@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThreadFlow Docs: User &amp; Setup Wiki</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'ui-monospace', 'monospace'] } } } };</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .vp-callout { border-left-width: 4px; border-radius: 0.75rem; padding: 0.9rem 1rem; font-size: 0.875rem; margin: 0 0 1rem; }
+    .vp-callout-tip { border-color: #10b981; background: rgba(16,185,129,0.08); }
+    .vp-callout-info { border-color: #6366f1; background: rgba(99,102,241,0.08); }
+    .vp-callout-warn { border-color: #f59e0b; background: rgba(245,158,11,0.10); }
+    .vp-code { font-family: 'JetBrains Mono', monospace; background: #0f172a; color: #e2e8f0; border-radius: 0.75rem; padding: 0.9rem 1rem; font-size: 0.8rem; overflow-x: auto; margin-bottom: 1rem; white-space: pre; }
+    .prose-doc h2 { font-size: 1.35rem; font-weight: 800; margin-top: 2rem; margin-bottom: 0.75rem; padding-top: 1rem; border-top: 1px solid rgba(148,163,184,0.22); scroll-margin-top: 4.5rem; }
+    .prose-doc h3 { font-size: 1.05rem; font-weight: 700; margin-top: 1.35rem; margin-bottom: 0.5rem; scroll-margin-top: 4.5rem; }
+    .prose-doc p { font-size: 0.92rem; line-height: 1.7; margin-bottom: 0.85rem; }
+    .prose-doc ul, .prose-doc ol { font-size: 0.92rem; line-height: 1.7; margin-bottom: 1rem; padding-left: 1.35rem; }
+    .prose-doc ul { list-style-type: disc; } .prose-doc ol { list-style-type: decimal; }
+    .prose-doc li { margin-bottom: 0.35rem; }
+    .prose-doc table { width: 100%; font-size: 0.82rem; border-collapse: collapse; margin-bottom: 1rem; display: block; overflow-x: auto; }
+    .prose-doc th, .prose-doc td { border: 1px solid rgba(148,163,184,0.35); padding: 7px 10px; text-align: left; vertical-align: top; }
+    .prose-doc th { background: rgba(148,163,184,0.12); }
+    .prose-doc code:not(pre code) { font-family: 'JetBrains Mono', monospace; font-size: 0.8em; padding: 0.12rem 0.38rem; border-radius: 0.35rem; background: rgba(99,102,241,0.12); color: #4f46e5; }
+    .dark .prose-doc code:not(pre code) { background: rgba(129,140,248,0.16); color: #a5b4fc; }
+  </style>
+</head>
+<body class="bg-white dark:bg-[#111216] text-slate-800 dark:text-slate-200 antialiased">
+  <header class="sticky top-0 z-40 h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-[#111216]/90 backdrop-blur-md">
+    <div class="max-w-[1440px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobNavBtn" type="button" class="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Menu"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <a href="#home" data-doc-link="home" class="flex items-center gap-2.5 shrink-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-extrabold text-xs shadow-sm">TF</div>
+          <div class="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">ThreadFlow <span class="text-indigo-600 dark:text-indigo-400">Docs</span></div>
+        </a>
+        <button id="docSearchBtn" type="button" class="hidden sm:flex items-center gap-2 ml-3 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 hover:border-indigo-500 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><span>Search docs...</span>
+          <kbd class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Ctrl K</kbd>
+        </button>
+      </div>
+      <nav class="flex items-center gap-2 sm:gap-4 text-xs font-semibold">
+        <a href="#home" data-doc-link="home" class="hidden md:inline hover:text-indigo-600">Home</a>
+        <a href="#getting-started/firebase-setup" data-doc-link="getting-started/firebase-setup" class="hidden md:inline hover:text-indigo-600">Setup</a>
+        <a href="#production/orders" data-doc-link="production/orders" class="hidden md:inline hover:text-indigo-600">Guide</a>
+        <a href="#help/troubleshooting" data-doc-link="help/troubleshooting" class="hidden md:inline hover:text-indigo-600">Help</a>
+        <button id="themeToggleBtn" type="button" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800" title="Toggle dark / light"><span id="themeIcon">🌙</span></button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Open App &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
+  <div id="docSearchModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-start justify-center pt-16 p-4">
+    <div class="w-full max-w-xl bg-white dark:bg-[#1a1c23] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <input id="docSearchInput" type="text" placeholder="Search Firebase, workflows, thread boxes, roles, backup..." class="flex-1 bg-transparent text-sm focus:outline-none" />
+        <button id="closeDocSearchBtn" type="button" class="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Esc</button>
+      </div>
+      <div id="docSearchResults" class="max-h-80 overflow-y-auto p-2 space-y-1 text-xs"></div>
+    </div>
+  </div>
+
+  <main id="homeView" class="hidden max-w-[1200px] mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14">
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 space-y-5">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800">Embroidery Order, Thread Stock &amp; Machine Manager</span>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white"><span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent">ThreadFlow</span><br />Complete User &amp; Setup Wiki</h1>
+        <p class="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-xl leading-relaxed">Everything you need to set up free hosting and your Firebase database, add staff with the right permissions, create orders, track thread boxes, run machine workflows and keep your stock correct.</p>
+        <div class="flex flex-wrap gap-3 pt-1">
+          <button type="button" data-doc-link="getting-started/firebase-setup" class="px-5 py-2.5 rounded-full text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20">Get Started &rarr;</button>
+          <button type="button" data-doc-link="production/orders" class="px-5 py-2.5 rounded-full text-sm font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Explore the Guide</button>
+          <a href="index.html" class="px-5 py-2.5 rounded-full text-sm font-bold border border-slate-200 dark:border-slate-700 hover:border-indigo-500">Launch App</a>
+        </div>
+      </div>
+      <div class="lg:col-span-5">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#181a20] p-5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between text-xs font-mono text-slate-400"><span>quick-start-checklist</span><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold">Free plan</span></div>
+          <div class="space-y-2 text-xs">
+            <button type="button" data-doc-link="getting-started/firebase-setup" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#111216] border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500 flex items-center justify-between"><div><div class="font-bold">1. Firebase project &amp; database</div><div class="text-slate-500">Login, Firestore and security rules</div></div><span class="text-indigo-600 font-bold">&rarr;</span></button>
+            <button type="button" data-doc-link="getting-started/github-hosting" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#111216] border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500 flex items-center justify-between"><div><div class="font-bold">2. Free hosting on GitHub</div><div class="text-slate-500">No domain to buy</div></div><span class="text-indigo-600 font-bold">&rarr;</span></button>
+            <button type="button" data-doc-link="getting-started/first-setup" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#111216] border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500 flex items-center justify-between"><div><div class="font-bold">3. Register your company</div><div class="text-slate-500">Owner account and setup checklist</div></div><span class="text-indigo-600 font-bold">&rarr;</span></button>
+            <button type="button" data-doc-link="access/staff" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#111216] border border-slate-200/80 dark:border-slate-800 hover:border-indigo-500 flex items-center justify-between"><div><div class="font-bold">4. Invite and approve staff</div><div class="text-slate-500">Company code and permission levels</div></div><span class="text-indigo-600 font-bold">&rarr;</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <button type="button" data-doc-link="getting-started/firebase-setup" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">🚀</div><h3 class="font-bold text-base">Setup &amp; Free Hosting</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Firebase login and database plus GitHub Pages hosting, all on free plans.</p></button>
+      <button type="button" data-doc-link="production/orders" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">🧾</div><h3 class="font-bold text-base">Orders &amp; Job Cards</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Product types, quantity, threads and automatic thread company.</p></button>
+      <button type="button" data-doc-link="production/thread-boxes" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">🧵</div><h3 class="font-bold text-base">Thread Boxes &amp; Shortages</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Box formula, carry-over across stages and FIFO shortage alerts.</p></button>
+      <button type="button" data-doc-link="master/workflows" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">🔀</div><h3 class="font-bold text-base">Workflows &amp; Stage Blocking</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Your own stages for Saree, Top, Dupatta and rules for what must finish first.</p></button>
+      <button type="button" data-doc-link="production/daily-stock" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">📦</div><h3 class="font-bold text-base">Daily Stock Update</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Stock in, returns and the closing count that works out usage for you.</p></button>
+      <button type="button" data-doc-link="access/roles" class="text-left p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#181a20] hover:border-indigo-500 space-y-2"><div class="text-2xl">🛡️</div><h3 class="font-bold text-base">Roles &amp; Security</h3><p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Owner, Admin and Supervisor levels with company-separated data.</p></button>
+    </section>
+  </main>
+
+  <div id="docsLayout" class="hidden max-w-[1440px] mx-auto flex relative">
+    <aside id="docSidebar" class="fixed lg:sticky top-14 left-0 z-30 w-64 shrink-0 h-[calc(100vh-3.5rem)] overflow-y-auto border-r border-slate-200/80 dark:border-slate-800/80 bg-slate-50/95 dark:bg-[#14151a]/95 lg:bg-transparent backdrop-blur-md p-4 transition-transform -translate-x-full lg:translate-x-0"><div id="docSidebarNav" class="space-y-5 text-xs"></div></aside>
+    <div id="docSidebarBackdrop" class="hidden fixed inset-0 z-20 bg-slate-900/40 lg:hidden"></div>
+    <main class="flex-1 min-w-0 px-4 sm:px-8 lg:px-12 py-8 max-w-4xl">
+      <div id="docBreadcrumbs" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mb-2"></div>
+      <article id="docArticle" class="prose-doc"></article>
+      <div id="docPrevNext" class="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </main>
+    <aside class="hidden xl:block w-60 shrink-0 py-8 pr-6"><div class="sticky top-20 space-y-2"><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">On this page</div><div id="docToc" class="space-y-1.5 text-xs border-l border-slate-200 dark:border-slate-800 pl-3"></div></div></aside>
+  </div>
+
+  <script>
+    (function () {
+      const DOC_GROUPS = [
+        { title: 'Getting Started', items: [
+          { slug: 'getting-started/overview', label: 'What is ThreadFlow?' },
+          { slug: 'getting-started/firebase-setup', label: 'Firebase Setup (Free)' },
+          { slug: 'getting-started/github-hosting', label: 'Free Hosting on GitHub' },
+          { slug: 'getting-started/first-setup', label: 'First-Time Setup Checklist' } ] },
+        { title: 'Accounts & Access', items: [
+          { slug: 'access/sign-in', label: 'Sign In & Registration' },
+          { slug: 'access/roles', label: 'Roles & Permission Levels' },
+          { slug: 'access/staff', label: 'Managing Staff' } ] },
+        { title: 'Master Data', items: [
+          { slug: 'master/parties', label: 'Parties' },
+          { slug: 'master/threads', label: 'Thread Stock' },
+          { slug: 'master/machines', label: 'Machines' },
+          { slug: 'master/workflows', label: 'Workflows by Product Type' } ] },
+        { title: 'Production', items: [
+          { slug: 'production/orders', label: 'Orders & Job Cards' },
+          { slug: 'production/thread-boxes', label: 'Thread Boxes & Shortages' },
+          { slug: 'production/machine-stages', label: 'Machine Allotment & Blocking' },
+          { slug: 'production/daily-stock', label: 'Daily Stock Update' } ] },
+        { title: 'Reports & Admin', items: [
+          { slug: 'reports/dashboard-reports', label: 'Dashboard & Reports' },
+          { slug: 'reports/settings-backup', label: 'Settings & Backup' },
+          { slug: 'reports/security', label: 'Security & Privacy' } ] },
+        { title: 'Help', items: [
+          { slug: 'help/troubleshooting', label: 'Troubleshooting & FAQ' },
+          { slug: 'help/glossary', label: 'Glossary' } ] }
+      ];
+
+      const DOCS = {
+        'getting-started/overview': { group: 'Getting Started', title: 'What is ThreadFlow?', html: `
+          <p class="text-slate-500 dark:text-slate-400">ThreadFlow runs an embroidery workshop from one screen: orders (job cards), thread stock, machines and daily stock counts. It shows what is running, what is stuck, which thread is short and what to reorder.</p>
+          <h2>How the pieces fit together</h2>
+          <ol>
+            <li><strong>Parties</strong> are your customers. Every order belongs to one.</li>
+            <li><strong>Threads</strong> (Thread Stock) are your shades and the boxes you hold. Orders reserve boxes from them.</li>
+            <li><strong>Workflows</strong> list the stages of each product type, for example Saree: C, Blouse, Pallu, Skirt.</li>
+            <li><strong>Machines</strong> do the work for a stage.</li>
+            <li><strong>Orders</strong> combine a party, product type, quantity and threads, then move through the workflow stages.</li>
+            <li><strong>Daily Stock Update</strong> records thread in, returned and the closing count. Usage is calculated for you.</li>
+            <li><strong>Dashboard &amp; Reports</strong> summarise everything.</li>
+          </ol>
+          <div class="vp-callout vp-callout-tip"><strong>Free to run.</strong> Data lives in your own Firebase account (free Spark plan) and the app is hosted on GitHub Pages. You do not need to buy a domain.</div>
+          <h2>What runs where</h2>
+          <table><tr><th>Part</th><th>Where</th><th>Cost</th></tr>
+          <tr><td>App pages (<code>index.html</code>, <code>wiki.html</code>)</td><td>GitHub Pages</td><td>Free</td></tr>
+          <tr><td>Sign-in</td><td>Firebase Authentication</td><td>Free</td></tr>
+          <tr><td>Data</td><td>Firebase Firestore</td><td>Free within daily limits</td></tr></table>` },
+
+        'getting-started/firebase-setup': { group: 'Getting Started', title: 'Firebase Setup (Free)', html: `
+          <p class="text-slate-500 dark:text-slate-400">About 15 minutes. You only do this once.</p>
+          <h2>1. Create the project</h2>
+          <ol><li>Open <strong>console.firebase.google.com</strong> and sign in with Google.</li><li>Click <strong>Create a project</strong>, enter a name and click Continue until it is created. It starts on the free Spark plan.</li></ol>
+          <h2>2. Register the web app and copy the config</h2>
+          <ol><li>On the project home page click the <strong>&lt;/&gt; Web</strong> icon, give it a nickname and click <strong>Register app</strong>.</li><li>Copy these four values from the box shown: <code>apiKey</code>, <code>authDomain</code>, <code>projectId</code>, <code>appId</code>.</li><li>Open <code>index.html</code> in Notepad, press <code>Ctrl + F</code>, search <code>FIREBASE_CONFIG</code> and replace the four values. Keep quotes and commas exactly as they are. Save with <code>Ctrl + S</code> (do not use Save As).</li></ol>
+          <div class="vp-callout vp-callout-info">The apiKey is not a password. It is designed to be visible in the page. Protection comes from sign-in and the database rules, plus the key restriction described in the hosting page.</div>
+          <h2>3. Turn on sign-in</h2>
+          <p>Go to <strong>Build &rarr; Authentication &rarr; Get started &rarr; Sign-in method &rarr; Email/Password</strong>, switch on the first toggle and click <strong>Save</strong>.</p>
+          <h2>4. Create the database</h2>
+          <ol><li>Go to <strong>Build &rarr; Firestore Database &rarr; Create database</strong>. Make sure the page says <strong>Firestore</strong>, not Realtime Database.</li><li>Choose <strong>Standard edition</strong>, keep the ID <code>(default)</code>, and pick a nearby location such as <code>asia-south1</code> (Mumbai). The location cannot be changed later.</li><li>Choose <strong>production mode</strong> and click <strong>Create</strong>.</li></ol>
+          <h2>5. Publish the security rules</h2>
+          <ol><li>Open the <code>firestore.rules</code> file that came with the app, using <strong>Notepad</strong>. Press <code>Ctrl + A</code> then <code>Ctrl + C</code>.</li><li>In Firestore open the <strong>Rules</strong> tab, press <code>Ctrl + A</code>, then <code>Ctrl + V</code>.</li><li>Click <strong>Publish</strong>.</li></ol>
+          <div class="vp-callout vp-callout-warn"><strong>Copy from the file, not from a chat window.</strong> Pasting from chat can add hidden characters and cause a "Line 1: Parse error".</div>
+          <h2>What the rules do</h2>
+          <ul><li>Everything is denied unless the person is signed in and belongs to the company.</li><li>All data is stored under that company only, so another company can never read it.</li><li>Roles and company ID live in a protected profile that users cannot edit for themselves.</li><li>Only Owner and Admin can change settings and parties. Only the Owner can create Admins. Supervisors cannot delete records.</li><li>Data types and sizes are checked on every write.</li></ul>
+          <h2>Optional: App Check (blocks bots)</h2>
+          <ol><li>Firebase console &rarr; <strong>App Check</strong> &rarr; your web app &rarr; <strong>reCAPTCHA v3</strong>, and follow the steps to get a <strong>site key</strong>.</li><li>In <code>index.html</code> set <code>window.APPCHECK_SITE_KEY = "your-site-key";</code> and re-upload.</li><li>Use the app for a day, then in App Check click <strong>Enforce</strong> for Firestore. Do not enforce before the key is in the app.</li></ol>` },
+
+        'getting-started/github-hosting': { group: 'Getting Started', title: 'Free Hosting on GitHub', html: `
+          <p class="text-slate-500 dark:text-slate-400">GitHub Pages serves your files for free at <code>https://YOURUSERNAME.github.io/threadflow/</code>.</p>
+          <h2>1. Create the repository</h2>
+          <ol><li>Sign up at <strong>github.com</strong> and note your username (lowercase).</li><li>Click <strong>+ &rarr; New repository</strong>, name it <code>threadflow</code>, choose <strong>Public</strong> and click <strong>Create repository</strong>.</li><li>Click <strong>uploading an existing file</strong> and drag in <code>index.html</code> and <code>wiki.html</code> (the files, not a folder). Click <strong>Commit changes</strong>.</li></ol>
+          <h2>2. Turn on Pages</h2>
+          <ol><li>Repository <strong>Settings &rarr; Pages</strong>. Source: <em>Deploy from a branch</em>.</li><li>Branch <code>main</code>, folder <code>/ (root)</code>, then <strong>Save</strong>.</li><li>Wait 2 minutes and refresh. Your address appears at the top.</li></ol>
+          <h2>3. Allow your address to sign in</h2>
+          <p>Firebase &rarr; <strong>Authentication &rarr; Settings &rarr; Authorized domains &rarr; Add domain</strong>. Enter <code>YOURUSERNAME.github.io</code> with no <code>https://</code> and nothing after <code>.io</code>.</p>
+          <h2>4. Restrict the API key to your websites</h2>
+          <ol><li>Open <strong>console.cloud.google.com</strong>, choose project <code>your-project-id</code>, then <strong>APIs &amp; Services &rarr; Credentials</strong>.</li><li>Click the browser API key. Under <strong>Application restrictions</strong> choose <strong>Websites</strong> and add <code>https://YOURUSERNAME.github.io/*</code>, <code>https://YOUR-PROJECT-ID.firebaseapp.com/*</code> and <code>https://YOUR-PROJECT-ID.web.app/*</code>.</li><li>Leave API restrictions as "Don't restrict key" and click <strong>Save</strong>.</li></ol>
+          <div class="vp-callout vp-callout-info">GitHub may show a "leaked secret" alert for the Firebase key. It is a public web key. After restricting it, close the alert as <strong>False positive</strong>. Never choose "Revoked".</div>
+          <h2>Updating the app later</h2>
+          <p>In the repository click <strong>Add file &rarr; Upload files</strong>, drop the new <code>index.html</code> (same name) and commit. Wait 2 minutes, then hard refresh with <code>Ctrl + Shift + R</code>.</p>` },
+
+        'getting-started/first-setup': { group: 'Getting Started', title: 'First-Time Setup Checklist', html: `
+          <p class="text-slate-500 dark:text-slate-400">Do these in order. The Dashboard also shows a Getting Started card that ticks itself off.</p>
+          <ol>
+            <li><strong>Register your company.</strong> On the sign-in page choose <em>Register a new company (Owner)</em>. Enter company name, your name, a username and a password (6+ characters).</li>
+            <li><strong>Copy your company code</strong> from <em>Settings &rarr; Users &amp; Permissions</em>. Staff need it once.</li>
+            <li><strong>Lists.</strong> <em>Settings &rarr; Lists &amp; Machines</em>: thread companies, work types, matching options.</li>
+            <li><strong>Rate rule.</strong> <em>Settings &rarr; Saree Rate &amp; Rules</em>: confirm 12 boxes per 100 pcs and any work-type rates.</li>
+            <li><strong>Workflows.</strong> <em>Settings &rarr; Workflows</em>: review Saree, add other product types.</li>
+            <li><strong>Machines.</strong> Add each machine and its stage.</li>
+            <li><strong>Parties</strong> in Party Info.</li>
+            <li><strong>Threads</strong> in Thread Stock with opening boxes and a minimum buffer.</li>
+            <li><strong>Invite staff</strong> and approve their requests.</li>
+            <li><strong>Test order.</strong> Create one and move it through its stages before real work.</li>
+            <li><strong>Backup.</strong> Export from <em>Settings &rarr; Hosting &amp; Backup</em>.</li>
+          </ol>
+          <div class="vp-callout vp-callout-tip">If you sign in and see <strong>Finish setting up your account</strong>, your login exists but is not linked to a company. The Owner can enter the company name there to finish.</div>` },
+
+        'access/sign-in': { group: 'Accounts & Access', title: 'Sign In & Registration', html: `
+          <h2>Signing in</h2>
+          <p>Use only your <strong>username and password</strong>. There is no company code at sign-in.</p>
+          <h2>Registering</h2>
+          <table><tr><th>Who</th><th>Option on sign-in page</th><th>What you enter</th></tr>
+          <tr><td>Business owner</td><td>Register a new company (Owner)</td><td>Company name, your name, username, password</td></tr>
+          <tr><td>Staff member</td><td>New staff? Request access to a company</td><td>Company code (once), name, username, role, password</td></tr></table>
+          <ul><li>After a staff request, sign-in stays blocked until the Owner approves. The page says your access is not approved yet.</li><li><strong>Usernames are unique across the whole app.</strong> Choose something distinctive such as <code>ravi.shree</code>.</li><li>Usernames are lowercase letters, numbers, dot, dash or underscore (3 to 20 characters).</li></ul>
+          <h2>Forgotten password</h2>
+          <p>There is no email reset. The Owner removes the user and the person registers again, or the Owner deletes the login in Firebase &rarr; Authentication.</p>` },
+
+        'access/roles': { group: 'Accounts & Access', title: 'Roles & Permission Levels', html: `
+          <table><tr><th>Level</th><th>Role</th><th>Can do</th><th>Cannot do</th></tr>
+          <tr><td>1</td><td>Owner</td><td>Everything: staff approval, permissions, settings, backup, reset, orders and stock.</td><td>Nothing is blocked.</td></tr>
+          <tr><td>2</td><td>Admin</td><td>Orders, stock, machines, reports, parties, settings and workflows.</td><td>Manage users and permissions, backup, import or reset.</td></tr>
+          <tr><td>3</td><td>Supervisor</td><td>View dashboard, orders, reports, parties. Allot machines, change stage status, daily stock entries.</td><td>Create or delete orders, edit settings or workflows, manage users.</td></tr></table>
+          <h2>Adjusting levels</h2>
+          <p>The Owner can fine-tune Admin and Supervisor permissions in <em>Settings &rarr; Users &amp; Permissions</em> and press <strong>Reset to default levels</strong> at any time.</p>
+          <div class="vp-callout vp-callout-info"><strong>Enforced by the database, not just the screen.</strong> Only Owner and Admin can change settings and parties, only the Owner can create Admins, and a Supervisor cannot reduce the number of orders, threads or ledger entries.</div>
+          <div class="vp-callout vp-callout-warn">A Supervisor can still edit records inside the order and thread lists. Deleting is blocked, but overwriting is not. Give Supervisor access only to people you trust.</div>` },
+
+        'access/staff': { group: 'Accounts & Access', title: 'Managing Staff', html: `
+          <h2>Adding a person</h2>
+          <ol><li>Give them the <strong>company code</strong> (Settings &rarr; Users &amp; Permissions).</li><li>They choose <em>Request access</em> and register.</li><li>You see them under <strong>Pending Access Requests</strong>. Click <strong>Approve</strong> or <strong>Reject</strong>.</li></ol>
+          <p>Only the Owner can approve an Admin. Admins can approve Supervisors if they have the permission.</p>
+          <h2>Changing or removing</h2>
+          <ul><li>Use the edit button on a user to change role or switch the account off.</li><li>Removing a user ends their access at once. Delete their login in Firebase &rarr; Authentication if you want to reuse the username.</li><li>The app always keeps at least one active Owner.</li></ul>` },
+
+        'master/parties': { group: 'Master Data', title: 'Parties', html: `
+          <p>Open <strong>Party Info</strong> to add customers with name, contact person, phone and address. Click a party to see all of its orders.</p>
+          <ul><li>Archive a party instead of deleting it so old orders keep their history.</li><li>Only Owner and Admin can add or change parties.</li></ul>` },
+
+        'master/threads': { group: 'Master Data', title: 'Thread Stock', html: `
+          <p>A thread is one shade from one company. Add it once and use it in many orders.</p>
+          <table><tr><th>Field</th><th>Meaning</th></tr>
+          <tr><td>Shade code, colour name</td><td>Identify the shade.</td></tr>
+          <tr><td>Thread type and company</td><td>The company is stored here, so orders fill it in automatically.</td></tr>
+          <tr><td>Cones per box</td><td>Normally 12.</td></tr>
+          <tr><td>Current stock</td><td>Boxes on the shelf.</td></tr>
+          <tr><td>Minimum buffer</td><td>Level you never want to fall below. At or under it the thread shows LOW.</td></tr></table>
+          <h2>Reorder list</h2>
+          <p>Shows what to buy: boxes needed by open orders plus your buffer, minus what you hold. Boxes already used in earlier stages are not counted again.</p>` },
+
+        'master/machines': { group: 'Master Data', title: 'Machines', html: `
+          <p>Add machines in <em>Settings &rarr; Lists &amp; Machines</em>: name, stage, operator and status.</p>
+          <ul><li><strong>RUNNING</strong> is set automatically when a stage runs on the machine. <strong>IDLE</strong> means free. <strong>MAINTENANCE</strong> stays until you change it.</li><li>Machine Tracking shows a floor board per stage: running, queued and waiting jobs.</li><li>Before removing a stage, move or delete the machines under it.</li></ul>` },
+
+        'master/workflows': { group: 'Master Data', title: 'Workflows by Product Type', html: `
+          <p class="text-slate-500 dark:text-slate-400">A workflow is the ordered list of stages for one product, plus rules about what must finish first. Only Owner and Admin can edit workflows.</p>
+          <h2>Creating a workflow</h2>
+          <ol><li>Open <em>Settings &rarr; Workflows</em> and click <strong>New Product Type</strong> (for example Top or Dupatta).</li><li>Click <strong>Add stage</strong> for each step. Use the arrows to reorder and the cross to remove.</li><li>For each stage tick the stages that <strong>must finish first</strong>.</li></ol>
+          <h2>Default Saree workflow</h2>
+          <table><tr><th>Stage</th><th>Must finish first</th></tr><tr><td>C</td><td>nothing</td></tr><tr><td>Blouse</td><td>nothing</td></tr><tr><td>Pallu</td><td>C, Blouse</td></tr><tr><td>Skirt</td><td>C, Blouse</td></tr></table>
+          <p>C and Blouse can run together. Pallu and Skirt wait for both.</p>
+          <h2>Using a workflow</h2>
+          <ul><li>Choose the <strong>Product Type</strong> on a new order. The order then uses that workflow's stages and rules.</li><li>Workflows are saved in your company settings in Firebase.</li><li>A stage can be removed only if no machine still uses it. A product type can be deleted only if no order uses it.</li></ul>` },
+
+        'production/orders': { group: 'Production', title: 'Orders & Job Cards', html: `
+          <h2>Creating an order</h2>
+          <ol><li>Open <strong>Orders</strong> and click <strong>New Order</strong>.</li><li>Choose the party and enter party order number and design number.</li><li>Choose the <strong>Product Type</strong>. This sets the stages.</li><li>Type the <strong>Total PCS</strong>. The box starts empty on purpose: enter the real quantity.</li><li>Choose the work type (Multi, Zari and so on). It sets the box rate.</li><li>Add the threads for the design. The <strong>Thread Company</strong> fills in by itself from the threads you choose.</li><li>Set dates and notes, then <strong>Save</strong>.</li></ol>
+          <h2>Good to know</h2>
+          <ul><li>Each order gets a job card number (JC-101, JC-102...). You can print the job card.</li><li>Status updates itself (Pending, Waiting for Thread, In Production, Completed). If you pick a status yourself when editing, the app keeps your choice.</li><li>Dispatched, On Hold and Cancelled are set by you.</li><li>The order screen has a <strong>Log thread use</strong> button (see the next page).</li></ul>` },
+
+        'production/thread-boxes': { group: 'Production', title: 'Thread Boxes & Shortages', html: `
+          <h2>Requirement per thread</h2>
+          <div class="vp-code">boxes = (PCS / base pcs) x rate</div>
+          <p>Example: 100 pcs at 12 boxes per 100 pcs needs 12 boxes of <strong>each</strong> thread. An order with 5 threads needs 5 x 12 = 60 boxes in total, counted <strong>once</strong> for the whole order, not once per stage.</p>
+          <h2>Carry-over across stages</h2>
+          <p>The same thread is used in C, Blouse, Pallu and Skirt. Record what each stage used so it is not demanded again.</p>
+          <ol><li>Open the order and click <strong>Log thread use</strong>.</li><li>Choose the stage, enter boxes used per thread, and save.</li><li>The table shows <strong>Needed, Used and Left</strong> for every thread.</li></ol>
+          <div class="vp-callout vp-callout-tip">Only <strong>Left</strong> boxes count as demand for shortages and reordering. If your shortage looks too high, log the use for stages that are already finished.</div>
+          <h2>Shortage (FIFO)</h2>
+          <p>Stock goes to orders in due-date order, earliest first. When it runs out, later orders show a shortage and become <em>Waiting for Thread</em>.</p>
+          <div class="vp-callout vp-callout-info">Daily closing deducts stock as thread leaves the shelf. Log thread use tells the order how much of its need is already met. They work together and do not double count.</div>` },
+
+        'production/machine-stages': { group: 'Production', title: 'Machine Allotment & Stage Blocking', html: `
+          <p>Allot a machine to a stage from Machine Tracking or the order, then change the status as work progresses.</p>
+          <table><tr><th>Status</th><th>Meaning</th></tr><tr><td>Not Allotted</td><td>No machine chosen.</td></tr><tr><td>Queued</td><td>Machine chosen, waiting its turn.</td></tr><tr><td>Running</td><td>Being embroidered now.</td></tr><tr><td>Stuck / On Hold</td><td>A problem or waiting. A reason is required.</td></tr><tr><td>Completed</td><td>Stage finished.</td></tr></table>
+          <h2>Blocking</h2>
+          <p>You cannot start or complete a stage while a stage it depends on is unfinished. For a Saree, Pallu and Skirt stay blocked until C and Blouse are Completed. The message names exactly which stages to finish first.</p>
+          <ul><li>Stages are not completed for you automatically.</li><li>A stage the order does not use is marked not required and never blocks.</li><li>Rules come from your workflow, so each product type follows its own sequence.</li></ul>` },
+
+        'production/daily-stock': { group: 'Production', title: 'Daily Stock Update', html: `
+          <p>Open <strong>Daily Stock Update</strong>, choose the date and a mode:</p>
+          <table><tr><th>Mode</th><th>Use it for</th></tr><tr><td>Stock In</td><td>Boxes received from the thread company.</td></tr><tr><td>Return</td><td>Boxes sent back to the company.</td></tr><tr><td>Closing Count</td><td>The boxes you physically count at day end. The difference from expected stock is recorded as automatic stock-out (usage).</td></tr></table>
+          <ul><li>Add a note to any entry. Everything is kept in the stock ledger.</li><li>Past dates are allowed and later balances stay correct.</li><li>A closing count equal to expected stock creates no entry.</li></ul>` },
+
+        'reports/dashboard-reports': { group: 'Reports & Admin', title: 'Dashboard & Reports', html: `
+          <ul><li><strong>Dashboard:</strong> active job cards, shortage boxes, stuck stages, low threads and machine status. Owners and Admins also see a Getting Started checklist until setup is complete.</li><li><strong>Reports:</strong> thread requirement by order, totals per shade and consumption over a date range, with filters.</li><li><strong>Export</strong> buttons download CSV files for Excel.</li></ul>` },
+
+        'reports/settings-backup': { group: 'Reports & Admin', title: 'Settings & Backup', html: `
+          <table><tr><th>Settings tab</th><th>What it holds</th></tr>
+          <tr><td>Saree Rate &amp; Rules</td><td>Boxes per 100 pcs and rates per work type.</td></tr>
+          <tr><td>Lists &amp; Machines</td><td>Thread companies, work types, matching options, machines.</td></tr>
+          <tr><td>Workflows</td><td>Stages and blocking rules per product type.</td></tr>
+          <tr><td>Users &amp; Permissions</td><td>Company code, requests, staff and access levels.</td></tr>
+          <tr><td>Hosting &amp; Backup</td><td>Export, import and reset (Owner).</td></tr></table>
+          <h2>Backup</h2>
+          <ul><li>Use <strong>Export Backup JSON</strong> at least monthly and keep the file safe.</li><li>Importing replaces current data after a confirmation. Import only files you exported yourself.</li><li>The free database limits how large each data group can grow, so exporting also lets you archive old history.</li></ul>` },
+
+        'reports/security': { group: 'Reports & Admin', title: 'Security & Privacy', html: `
+          <ul><li>Each company's data sits in its own area. Another company cannot read or change it.</li><li>Role and company are stored in a protected profile that users cannot edit for themselves.</li><li>The database checks data types and sizes on every write.</li><li>The Firebase key in the page is public by design. Restrict it to your websites (see Free Hosting) and optionally turn on App Check.</li><li>Share the company code only with your own staff.</li></ul>
+          <div class="vp-callout vp-callout-warn">Never put real passwords or private data in notes fields. Anyone you approve can read orders and stock of your company.</div>` },
+
+        'help/troubleshooting': { group: 'Help', title: 'Troubleshooting & FAQ', html: `
+          <table><tr><th>Problem</th><th>What to do</th></tr>
+          <tr><td>"Your access is not approved yet"</td><td>The Owner has not approved you, or your login is not linked to a company. Owners use Finish setting up your account.</td></tr>
+          <tr><td>"Invalid username or password"</td><td>Check spelling (usernames are lowercase). Ask the Owner to remove and re-add you if the password is lost.</td></tr>
+          <tr><td>"That username is already taken"</td><td>Choose another username.</td></tr>
+          <tr><td>"Line 1: Parse error" in Firebase rules</td><td>Copy the rules from the <code>firestore.rules</code> file in Notepad, make sure you are on the <em>Firestore</em> Rules tab (not Realtime Database), then Publish.</td></tr>
+          <tr><td>Sign-in blocked, mentions domain or referer</td><td>Add your <code>username.github.io</code> to Authorized domains and to the API key website list.</td></tr>
+          <tr><td>Cannot start Pallu or Skirt</td><td>Finish the stages named in the message.</td></tr>
+          <tr><td>Order shows Waiting for Thread</td><td>A thread is short. Check Thread Stock and add stock in Daily Stock Update.</td></tr>
+          <tr><td>Shortage looks too high</td><td>Use Log thread use for finished stages.</td></tr>
+          <tr><td>A setting will not save</td><td>Your role may not allow it. Ask the Owner or Admin.</td></tr>
+          <tr><td>Page looks old after an update</td><td>Hard refresh with Ctrl + Shift + R.</td></tr>
+          <tr><td>Changes missing on another phone</td><td>Check internet. Data syncs live when both are online.</td></tr></table>` },
+
+        'help/glossary': { group: 'Help', title: 'Glossary', html: `
+          <table><tr><th>Term</th><th>Meaning</th></tr>
+          <tr><td>Job card</td><td>The record and printout for one order.</td></tr><tr><td>Party</td><td>Your customer.</td></tr>
+          <tr><td>Stage</td><td>One production step, such as C or Pallu.</td></tr><tr><td>Workflow</td><td>The ordered stages and rules for a product type.</td></tr>
+          <tr><td>Shade</td><td>One thread colour.</td></tr><tr><td>Box</td><td>Stock unit, usually 12 cones.</td></tr>
+          <tr><td>Buffer</td><td>Minimum stock you always keep.</td></tr><tr><td>FIFO</td><td>First in, first out. Earliest due orders get stock first.</td></tr>
+          <tr><td>Closing count</td><td>Physical count at day end used to work out usage.</td></tr>
+          <tr><td>Company code</td><td>The code staff use once to request access to your company.</td></tr></table>` }
+      };
+
+      const flatDocs = [];
+      DOC_GROUPS.forEach(function (g) { g.items.forEach(function (it) { flatDocs.push(it); }); });
+      function getSlugFromHash() {
+        const h = (window.location.hash || '').replace(/^#\/?/, '').trim();
+        if (DOCS[h]) return h;
+        return 'home';
+      }
+      function renderSidebar(active) {
+        document.getElementById('docSidebarNav').innerHTML = DOC_GROUPS.map(function (g) {
+          return '<div><div class="font-bold uppercase tracking-wider text-[11px] text-slate-400 mb-2 px-2">' + g.title + '</div><div class="space-y-0.5">' +
+            g.items.map(function (it) {
+              const act = it.slug === active;
+              return '<a href="#' + it.slug + '" data-doc-link="' + it.slug + '" class="block px-2.5 py-1.5 rounded-lg font-medium transition-colors ' + (act ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60') + '">' + it.label + '</a>';
+            }).join('') + '</div></div>';
+        }).join('');
+      }
+      function closeMobileSidebar() {
+        document.getElementById('docSidebar').classList.add('-translate-x-full');
+        document.getElementById('docSidebarBackdrop').classList.add('hidden');
+      }
+      function renderRoute() {
+        const slug = getSlugFromHash();
+        const homeEl = document.getElementById('homeView'), docsEl = document.getElementById('docsLayout');
+        if (slug === 'home') { homeEl.classList.remove('hidden'); docsEl.classList.add('hidden'); window.scrollTo({ top: 0 }); return; }
+        homeEl.classList.add('hidden'); docsEl.classList.remove('hidden');
+        const doc = DOCS[slug];
+        renderSidebar(slug);
+        document.getElementById('docBreadcrumbs').textContent = doc.group + '  ›  ' + doc.title;
+        const art = document.getElementById('docArticle');
+        art.innerHTML = '<h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">' + doc.title + '</h1>' + doc.html;
+        const toc = document.getElementById('docToc');
+        const headings = Array.from(art.querySelectorAll('h2, h3'));
+        headings.forEach(function (h, i) { h.id = 'sec-' + i; });
+        toc.innerHTML = headings.map(function (h) { return '<a href="javascript:void(0)" data-scroll-sec="' + h.id + '" class="block hover:text-indigo-600 dark:hover:text-indigo-400 ' + (h.tagName === 'H3' ? 'pl-3 text-slate-400' : 'font-semibold text-slate-600 dark:text-slate-300') + '">' + h.textContent + '</a>'; }).join('');
+        toc.querySelectorAll('[data-scroll-sec]').forEach(function (a) { a.addEventListener('click', function () { const t = document.getElementById(a.getAttribute('data-scroll-sec')); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+        const idx = flatDocs.findIndex(function (x) { return x.slug === slug; });
+        const prev = idx > 0 ? flatDocs[idx - 1] : null, next = idx < flatDocs.length - 1 ? flatDocs[idx + 1] : null;
+        document.getElementById('docPrevNext').innerHTML =
+          (prev ? '<a href="#' + prev.slug + '" data-doc-link="' + prev.slug + '" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500"><div class="text-[11px] text-slate-400">&larr; Previous</div><div class="font-bold text-sm text-indigo-600 dark:text-indigo-400">' + prev.label + '</div></a>' : '<div></div>') +
+          (next ? '<a href="#' + next.slug + '" data-doc-link="' + next.slug + '" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 text-right"><div class="text-[11px] text-slate-400">Next &rarr;</div><div class="font-bold text-sm text-indigo-600 dark:text-indigo-400">' + next.label + '</div></a>' : '<div></div>');
+        closeMobileSidebar();
+        window.scrollTo({ top: 0 });
+      }
+      document.addEventListener('click', function (e) {
+        const link = e.target.closest('[data-doc-link]');
+        if (link) { e.preventDefault(); window.location.hash = '#' + link.getAttribute('data-doc-link'); }
+      });
+      window.addEventListener('hashchange', renderRoute);
+      document.getElementById('mobNavBtn').addEventListener('click', function () {
+        document.getElementById('docSidebar').classList.toggle('-translate-x-full');
+        document.getElementById('docSidebarBackdrop').classList.toggle('hidden');
+      });
+      document.getElementById('docSidebarBackdrop').addEventListener('click', closeMobileSidebar);
+      function applyTheme(dark) {
+        document.documentElement.classList.toggle('dark', dark);
+        document.getElementById('themeIcon').textContent = dark ? '☀️' : '🌙';
+        try { localStorage.setItem('tf_wiki_theme', dark ? 'dark' : 'light'); } catch (e) {}
+      }
+      document.getElementById('themeToggleBtn').addEventListener('click', function () { applyTheme(!document.documentElement.classList.contains('dark')); });
+      let saved = ''; try { saved = localStorage.getItem('tf_wiki_theme') || ''; } catch (e) {}
+      applyTheme(saved === 'dark');
+      function renderSearch(q) {
+        const term = (q || '').trim().toLowerCase();
+        const hits = flatDocs.filter(function (it) { const d = DOCS[it.slug]; return !term || (d.title + ' ' + d.group + ' ' + d.html.replace(/<[^>]+>/g, ' ')).toLowerCase().indexOf(term) !== -1; });
+        document.getElementById('docSearchResults').innerHTML = hits.length ? hits.map(function (it) {
+          const d = DOCS[it.slug];
+          return '<button type="button" data-pick-doc="' + it.slug + '" class="w-full text-left px-3 py-2 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/50 flex items-center justify-between"><div><div class="font-bold text-slate-800 dark:text-slate-100">' + d.title + '</div><div class="text-[11px] text-slate-400">' + d.group + '</div></div><span class="text-indigo-600">&rarr;</span></button>';
+        }).join('') : '<div class="py-6 text-center text-slate-400">No matching docs found.</div>';
+      }
+      function openSearch() { document.getElementById('docSearchModal').classList.remove('hidden'); const i = document.getElementById('docSearchInput'); i.value = ''; renderSearch(''); setTimeout(function () { i.focus(); }, 30); }
+      document.getElementById('docSearchBtn').addEventListener('click', openSearch);
+      document.getElementById('closeDocSearchBtn').addEventListener('click', function () { document.getElementById('docSearchModal').classList.add('hidden'); });
+      document.getElementById('docSearchInput').addEventListener('input', function (e) { renderSearch(e.target.value); });
+      document.getElementById('docSearchResults').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-pick-doc]'); if (!b) return;
+        document.getElementById('docSearchModal').classList.add('hidden'); window.location.hash = '#' + b.getAttribute('data-pick-doc');
+      });
+      document.addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); }
+        else if (e.key === 'Escape') document.getElementById('docSearchModal').classList.add('hidden');
+      });
+      renderRoute();
+    })();
+  </script>
+</body>
+</html>
